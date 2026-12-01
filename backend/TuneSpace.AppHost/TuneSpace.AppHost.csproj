@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="Aspire.AppHost.Sdk" Version="13.6.4" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>5c1f6e0a-3d47-4b8e-9a52-7f0d2c6b8e14</UserSecretsId>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Ollama" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TuneSpace.Api\TuneSpace.Api.csproj" />
+  </ItemGroup>
+</Project>

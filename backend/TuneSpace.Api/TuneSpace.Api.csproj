@@ -3,6 +3,7 @@
     <UserSecretsId>b609bd72-d770-470e-96c4-a3413d800b9f</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
@@ -16,5 +17,6 @@
     <ProjectReference Include="..\TuneSpace.Application\TuneSpace.Application.csproj" />
     <ProjectReference Include="..\TuneSpace.Core\TuneSpace.Core.csproj" />
     <ProjectReference Include="..\TuneSpace.Infrastructure\TuneSpace.Infrastructure.csproj" />
+    <ProjectReference Include="..\TuneSpace.ServiceDefaults\TuneSpace.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

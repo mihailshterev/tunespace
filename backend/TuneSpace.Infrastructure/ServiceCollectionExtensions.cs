@@ -202,7 +202,11 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddHttpClientServices(this IServiceCollection services)
     {
-        services.AddHttpClient<IOllamaClient, OllamaClient>();
+        services.AddHttpClient<IOllamaClient, OllamaClient>((provider, client) =>
+        {
+            var endpoint = provider.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;
+            client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
+        });
 
         services.AddHttpClient<ILastFmClient, LastFmClient>(client =>
         {
@@ -392,6 +396,7 @@ public static class ServiceCollectionExtensions
         services.Configure<DatabaseOptions>(configuration.GetSection("ConnectionStrings"));
         services.Configure<SpotifyOptions>(configuration.GetSection("Spotify"));
         services.Configure<LastFmOptions>(configuration.GetSection("LastFm"));
+        services.Configure<OllamaOptions>(configuration.GetSection("Ollama"));
         services.Configure<SecurityOptions>(configuration.GetSection("Security"));
         services.Configure<AdminOptions>(configuration.GetSection("Admin"));
 

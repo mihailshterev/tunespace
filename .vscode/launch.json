@@ -5,6 +5,12 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Aspire: Launch TuneSpace AppHost",
+      "type": "aspire",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/TuneSpace.AppHost/TuneSpace.AppHost.csproj"
+    },
+    {
       "name": "Launch TuneSpace Server (Debug)",
       "type": "dotnet",
       "request": "launch",

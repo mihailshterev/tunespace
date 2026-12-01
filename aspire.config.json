@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "backend/TuneSpace.AppHost/TuneSpace.AppHost.csproj"
+  }
+}

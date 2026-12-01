@@ -12,8 +12,11 @@
     <File Path="nuget.config" />
   </Folder>
   <Project Path="TuneSpace.Api/TuneSpace.Api.csproj" />
+  <Project Path="TuneSpace.AppHost/TuneSpace.AppHost.csproj" />
   <Project Path="TuneSpace.Application/TuneSpace.Application.csproj" />
   <Project Path="TuneSpace.Core/TuneSpace.Core.csproj" />
   <Project Path="TuneSpace.Infrastructure/TuneSpace.Infrastructure.csproj" />
+  <Project Path="TuneSpace.ServiceDefaults/TuneSpace.ServiceDefaults.csproj" />
   <Project Path="TuneSpace.Tests/TuneSpace.Tests.csproj" />
+  <Project Path="TuneSpace.Tests.AppHost/TuneSpace.Tests.AppHost.csproj" />
 </Solution>
