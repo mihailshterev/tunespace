@@ -1,21 +1,23 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using TuneSpace.Core.Interfaces.IClients;
+using TuneSpace.Infrastructure.Options;
 
 namespace TuneSpace.Infrastructure.Clients;
 
-internal class OllamaClient(HttpClient httpClient) : IOllamaClient
+internal class OllamaClient(HttpClient httpClient, IOptions<OllamaOptions> options) : IOllamaClient
 {
     private readonly HttpClient _httpClient = httpClient;
+    private readonly string _modelName = options.Value.Model;
 
-    private const string ModelName = "gemma3:1b";
-    private const string GenerateEndpoint = "http://localhost:11434/api/generate";
+    private const string GenerateEndpoint = "api/generate";
 
     async Task<string> IOllamaClient.Prompt(string location, List<string> genres)
     {
         var requestData = new
         {
-            model = ModelName,
+            model = _modelName,
             prompt = $"The user is from {location} and prefers these genres {string.Join(",", genres)}. Suggest underground and lesser known bands from their location that match their taste. (give them in a list without descriptions) and don't say anything else",
             stream = false
         };
@@ -34,7 +36,7 @@ internal class OllamaClient(HttpClient httpClient) : IOllamaClient
     {
         var requestData = new
         {
-            model = ModelName,
+            model = _modelName,
             prompt = enhancedPrompt,
             stream = false
         };

@@ -126,10 +126,13 @@ A comprehensive music discovery platform designed to connect **independent under
 TuneSpace/
 ├── backend/
 │   ├── TuneSpace.Api/          # Web API controllers and configuration
+│   ├── TuneSpace.AppHost/      # Aspire AppHost: runs Postgres, Ollama, the API and the frontend together
 │   ├── TuneSpace.Application/  # Business logic and services
 │   ├── TuneSpace.Core/         # Domain entities and interfaces
 │   ├── TuneSpace.Infrastructure/ # Data access and external services
-│   └── TuneSpace.Tests/        # Unit and integration tests
+│   ├── TuneSpace.ServiceDefaults/ # OpenTelemetry, health checks and service discovery
+│   ├── TuneSpace.Tests/        # Unit and integration tests
+│   └── TuneSpace.Tests.AppHost/ # AppHost model tests
 └── frontend/
     ├── src/
     │   ├── app/                # App shell: routes, layouts, guards, providers, global styles
@@ -145,6 +148,25 @@ TuneSpace/
 - **Backend**: .NET 10 SDK, PostgreSQL
 - **Frontend**: Node.js 24+, pnpm
 - **External APIs**: Spotify Developer Account
+
+### Run Everything with Aspire
+
+The Aspire AppHost starts a pgvector PostgreSQL container, an Ollama container for the AI recommendations, the API
+and the Vite frontend, and opens the Aspire dashboard with their logs, traces and health. It needs Docker and the [Aspire CLI](https://aspire.dev).
+
+1. Configure the external API credentials once (see step 5 of the backend setup below). The database connection
+   string and the JWT secret are provided by the AppHost.
+2. From the repository root:
+   ```bash
+   aspire run
+   ```
+
+The API is served at http://localhost:5053 (Swagger at `/swagger`) and the frontend at http://localhost:5173.
+Postgres data and the Ollama model (`gemma3:1b`, pulled on the first run) are kept in Docker volumes between runs.
+Ollama runs on the CPU by default; with an NVIDIA GPU and the NVIDIA container toolkit, enable it with
+`dotnet user-secrets set "Ollama:UseGpu" "true" --project backend/TuneSpace.AppHost`.
+
+To run the pieces separately instead, follow the steps below.
 
 ### Backend Setup
 

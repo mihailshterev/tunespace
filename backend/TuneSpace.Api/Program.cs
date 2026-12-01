@@ -12,8 +12,15 @@ using TuneSpace.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Serilog's own sinks write the console; the default providers would only duplicate them.
+builder.Logging.ClearProviders();
+
+builder.AddServiceDefaults();
+
+// writeToProviders forwards Serilog events to the OpenTelemetry logger provider, so logs reach the Aspire dashboard.
 builder.Host.UseSerilog((context, configuration) =>
-    configuration.ReadFrom.Configuration(context.Configuration));
+    configuration.ReadFrom.Configuration(context.Configuration),
+    writeToProviders: true);
 
 builder.Services.AddCors(options =>
     options.AddPolicy("AllowOrigin", policy =>
@@ -35,10 +42,13 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddHealthChecks();
-
 builder.Services.AddOptions(builder.Configuration);
 builder.Services.AddDatabaseServices();
+
+// Tracing, metrics and a database health check for the context. Retries stay off: UnitOfWork opens its own
+// transactions, which a retrying execution strategy rejects.
+builder.EnrichNpgsqlDbContext<TuneSpaceDbContext>(settings => settings.DisableRetry = true);
+
 builder.Services.AddRepositoryServices();
 builder.Services.AddCachingServices();
 builder.Services.AddInfrastructureServices();
@@ -98,7 +108,7 @@ app.MapControllers();
 
 app.MapHub<SocketHub>("/socket-hub");
 
-app.MapHealthChecks("/health");
+app.MapDefaultEndpoints();
 
 app.Run();
 
