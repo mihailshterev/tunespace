@@ -1,8 +1,6 @@
-export const BASE_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:5053/api";
+export const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5053/api";
 
-export const SIGNALR_HUB_URL =
-  import.meta.env.VITE_SIGNALR_HUB_URL ?? "http://localhost:5053/socket-hub";
+export const SIGNALR_HUB_URL = import.meta.env.VITE_SIGNALR_HUB_URL ?? "http://localhost:5053/socket-hub";
 
 export const ROUTES = {
   ROOT: "/",
@@ -93,5 +91,4 @@ export const NotificationTypes = {
   BandInvite: "BandInvite",
 } as const;
 
-export type NotificationTypes =
-  (typeof NotificationTypes)[keyof typeof NotificationTypes];
+export type NotificationTypes = (typeof NotificationTypes)[keyof typeof NotificationTypes];
