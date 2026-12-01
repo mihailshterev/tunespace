@@ -1,4 +1,5 @@
-export const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5053/api";
+export const BASE_URL =
+  import.meta.env.VITE_API_URL ?? "http://localhost:5053/api";
 
 export const SIGNALR_HUB_URL =
   import.meta.env.VITE_SIGNALR_HUB_URL ?? "http://localhost:5053/socket-hub";
@@ -71,6 +72,7 @@ export const SPOTIFY_ENDPOINTS = {
   FOLLOWED_ARTISTS: "Spotify/followed-artists",
   LISTENING_STATS_TODAY: "Spotify/listening-stats/today",
   LISTENING_STATS_THIS_WEEK: "Spotify/listening-stats/this-week",
+  PLAYER_TOKEN: "Spotify/player-token",
 } as const;
 
 export const UserRole = {
@@ -91,5 +93,5 @@ export const NotificationTypes = {
   BandInvite: "BandInvite",
 } as const;
 
-export type NotificationTypes = (typeof NotificationTypes)[keyof typeof NotificationTypes];
-
+export type NotificationTypes =
+  (typeof NotificationTypes)[keyof typeof NotificationTypes];

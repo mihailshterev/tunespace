@@ -1,9 +1,4 @@
 import { ModeToggle } from "@/shared/ui/mode-toggle";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/shared/ui/avatar";
 import { Bell } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
@@ -11,6 +6,7 @@ import { useEffect } from "react";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
 import useSocket from "@/shared/realtime/useSocket";
 import HeaderSearchBar from "./header-search-bar";
+import HeaderUserMenu from "./header-user-menu";
 import { Link } from "react-router";
 
 const Header = () => {
@@ -33,23 +29,16 @@ const Header = () => {
 
   return (
     <header
-      className="bg-[#18191b] backdrop-blur 
-    border-b supports-[backdrop-filter]:bg-background/60 
+      className="bg-[#18191b] backdrop-blur
+    border-b supports-[backdrop-filter]:bg-background/60
     w-full flex justify-center items-center sticky h-16 p-4 top-0 z-50 shrink-0 gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-16"
     >
       <div className="scroll-m-20 text-2xl font-semibold tracking-tight flex items-center gap-6 w-full">
         <div className="flex flex-1 justify-start items-center gap-6">
-          <div className="flex justify-center items-center gap-2">
-            <Avatar className="h-9 w-9 bg-gradient-to-br from-blue-500 to-purple-600">
-              <AvatarImage src="/logo.png" alt="TuneSpace" />
-              <AvatarFallback>TS</AvatarFallback>
-            </Avatar>
-            <span>TuneSpace</span>
-          </div>
           <HeaderSearchBar />
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <div className="relative">
             <Button variant="ghost" size="icon" asChild className="h-9 w-9">
               <Link to="/notifications">
@@ -68,6 +57,7 @@ const Header = () => {
             )}
           </div>
           <ModeToggle />
+          <HeaderUserMenu />
         </div>
       </div>
     </header>

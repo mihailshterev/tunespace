@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { FaSpotify, FaYoutube } from "react-icons/fa";
+import PlayOnSpotifyButton from "@/shared/spotify/player/play-on-spotify-button";
 import type Band from "@/features/band/types/band";
 import BandFollowButton from "./band-follow-button";
 import BandFollowers from "./band-followers";
@@ -181,6 +182,14 @@ const BandShowcase = ({ band, spotifyData }: BandShowcaseProps) => {
                   <Share className="h-4 w-4 mr-2" />
                   Share
                 </QuickShareButton>
+                {band.spotifyId && (
+                  <PlayOnSpotifyButton
+                    spotify={`spotify:artist:${band.spotifyId}`}
+                    meta={{ title: band.name }}
+                    size="default"
+                    className="bg-[#1DB954] text-white hover:bg-[#1ed760]"
+                  />
+                )}
               </div>
               <div className="flex gap-4">
                 {band.spotifyId && (

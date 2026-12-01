@@ -7,6 +7,7 @@ import Loading from "@/shared/ui/loading";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import useAuth from "@/shared/auth/hooks/useAuth";
 import useAuthSync from "@/shared/auth/hooks/useAuthSync";
+import SpotifyPlayerBar from "@/shared/spotify/player/spotify-player-bar";
 
 export function AppLayout() {
   const { isLoggingOut } = useAuth();
@@ -24,6 +25,7 @@ export function AppLayout() {
               <Outlet />
             </Suspense>
           </div>
+          <SpotifyPlayerBar />
         </main>
       </SidebarProvider>
     </>

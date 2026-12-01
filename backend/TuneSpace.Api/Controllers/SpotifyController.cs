@@ -398,30 +398,7 @@ public class SpotifyController(
         {
             var newTokens = await _spotifyService.RefreshAccessTokenAsync(refreshToken);
 
-            var tokenExpiry = DateTime.Now.AddSeconds(newTokens.ExpiresIn);
-
-            Response.Cookies.Append("SpotifyAccessToken", newTokens.AccessToken, new CookieOptions
-            {
-                Expires = tokenExpiry,
-                HttpOnly = true,
-                Secure = true,
-                IsEssential = true,
-                Domain = "localhost",
-                SameSite = SameSiteMode.None
-            });
-
-            if (!string.IsNullOrEmpty(newTokens.RefreshToken) && newTokens.RefreshToken != refreshToken)
-            {
-                Response.Cookies.Append("SpotifyRefreshToken", newTokens.RefreshToken, new CookieOptions
-                {
-                    Expires = DateTime.Now.AddDays(30),
-                    HttpOnly = true,
-                    Secure = true,
-                    IsEssential = true,
-                    Domain = "localhost",
-                    SameSite = SameSiteMode.None
-                });
-            }
+            SetSpotifyTokenCookies(newTokens, refreshToken);
 
             return Ok(new
             {
@@ -439,6 +416,68 @@ public class SpotifyController(
             {
                 isConnected = false,
                 error = "Spotify connection expired. Please reconnect."
+            });
+        }
+    }
+
+    /// <summary>
+    /// Issues a fresh Spotify access token to the browser for the Web Playback SDK,
+    /// which must hold the token in JavaScript. The token is short-lived (1h) and
+    /// the refresh token never leaves the HttpOnly cookie.
+    /// </summary>
+    [HttpGet("player-token")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetPlayerToken()
+    {
+        var refreshToken = Request.Cookies["SpotifyRefreshToken"];
+
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "Spotify is not connected");
+        }
+
+        try
+        {
+            var newTokens = await _spotifyService.RefreshAccessTokenAsync(refreshToken);
+
+            SetSpotifyTokenCookies(newTokens, refreshToken);
+
+            return Ok(new
+            {
+                accessToken = newTokens.AccessToken,
+                expiresIn = newTokens.ExpiresIn,
+                scopes = newTokens.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            });
+        }
+        catch (SpotifyApiException e)
+        {
+            _logger.LogError(e, "Error issuing Spotify player token");
+            return StatusCode(StatusCodes.Status403Forbidden, "Spotify connection expired. Please reconnect.");
+        }
+    }
+
+    private void SetSpotifyTokenCookies(SpotifyTokenResponse tokens, string currentRefreshToken)
+    {
+        Response.Cookies.Append("SpotifyAccessToken", tokens.AccessToken, new CookieOptions
+        {
+            Expires = DateTime.Now.AddSeconds(tokens.ExpiresIn),
+            HttpOnly = true,
+            Secure = true,
+            IsEssential = true,
+            Domain = "localhost",
+            SameSite = SameSiteMode.None
+        });
+
+        if (!string.IsNullOrEmpty(tokens.RefreshToken) && tokens.RefreshToken != currentRefreshToken)
+        {
+            Response.Cookies.Append("SpotifyRefreshToken", tokens.RefreshToken, new CookieOptions
+            {
+                Expires = DateTime.Now.AddDays(30),
+                HttpOnly = true,
+                Secure = true,
+                IsEssential = true,
+                Domain = "localhost",
+                SameSite = SameSiteMode.None
             });
         }
     }

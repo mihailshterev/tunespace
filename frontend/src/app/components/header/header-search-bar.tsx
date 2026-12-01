@@ -17,6 +17,7 @@ import { Button } from "@/shared/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getUsersByNameSearch } from "@/features/profile/api/user.service";
 import { getSpotifySongsBySearch } from "@/shared/spotify/api/spotify.service";
+import PlayOnSpotifyButton from "@/shared/spotify/player/play-on-spotify-button";
 import Loading from "@/shared/ui/loading";
 import useSpotifyErrorHandler from "@/shared/spotify/hooks/useSpotifyErrorHandler";
 import { BASE_URL, SPOTIFY_ENDPOINTS } from "@/shared/utils/constants";
@@ -146,8 +147,8 @@ const HeaderSearchBar = () => {
 
       {search !== "" && (
         <Card
-          className="w-full flex flex-col justify-center gap-2 
-          mt-1 max-h-[600px] absolute 
+          className="w-full flex flex-col justify-center gap-2
+          mt-1 max-h-[600px] absolute
           z-10 p-3 overflow-y-auto rounded-lg shadow-lg"
         >
           <Tabs
@@ -200,8 +201,18 @@ const HeaderSearchBar = () => {
                           {song.artist}
                         </span>
                       </div>
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                        {" "}
+                      <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <PlayOnSpotifyButton
+                          spotify={`spotify:track:${song.id}`}
+                          meta={{
+                            title: song.name,
+                            subtitle: song.artist,
+                            imageUrl: song.albumArt,
+                          }}
+                          label=""
+                          variant="ghost"
+                          aria-label={`Play ${song.name}`}
+                        />
                         <QuickShareButton
                           song={{
                             title: song.name,

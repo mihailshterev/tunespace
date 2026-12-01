@@ -39,7 +39,7 @@ internal class SpotifyService(
         var baseState = _oAuthStateService.GenerateAndStoreState();
         var state = $"{flowType}:{baseState}";
 
-        const string scope = "user-read-private user-read-email user-top-read playlist-modify-private playlist-modify-public user-read-recently-played user-follow-read";
+        const string scope = "user-read-private user-read-email user-top-read playlist-modify-private playlist-modify-public user-read-recently-played user-follow-read streaming user-read-playback-state user-modify-playback-state";
 
         var redirectUrl = $"https://accounts.spotify.com/authorize?" +
                           $"response_type=code" +
