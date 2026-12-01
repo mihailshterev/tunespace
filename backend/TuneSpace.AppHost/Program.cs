@@ -30,7 +30,7 @@ var jwtSecret = builder.AddParameter(
     secret: true,
     persist: true);
 
-var api = builder.AddProject<Projects.TuneSpace_Api>(ResourceNames.Api)
+var api = builder.AddProject<Projects.TuneSpace_Api>(ResourceNames.Api, launchProfileName: "http")
     .WithReference(database, ResourceNames.ApiConnectionName).WaitFor(database)
     .WithEnvironment("Jwt__Secret", jwtSecret)
     .WithEnvironment("Ollama__Endpoint", ollama.GetEndpoint("http")).WaitFor(ollama)

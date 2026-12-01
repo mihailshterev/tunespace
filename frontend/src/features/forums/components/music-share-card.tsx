@@ -13,6 +13,7 @@ import {
   Play,
 } from "lucide-react";
 import { FaSpotify } from "react-icons/fa";
+import PlayOnSpotifyButton from "@/shared/spotify/player/play-on-spotify-button";
 
 interface MusicShareCardProps {
   content: string;
@@ -241,6 +242,12 @@ const MusicShareCard = ({ content }: MusicShareCardProps) => {
                     Listen on Spotify
                   </Button>
                 )}
+                <PlayOnSpotifyButton
+                  spotify={musicData.spotifyUrl}
+                  meta={{ title: musicData.name, imageUrl: musicData.imageUrl }}
+                  label="Play here"
+                  variant="outline"
+                />
                 {musicData.profileUrl && (
                   <Button
                     size="sm"
@@ -314,7 +321,7 @@ const MusicShareCard = ({ content }: MusicShareCardProps) => {
                   </div>
                 )}
               </div>
-              <div className="pt-2">
+              <div className="flex gap-2 pt-2">
                 {musicData.spotifyUrl && (
                   <Button
                     size="sm"
@@ -325,6 +332,16 @@ const MusicShareCard = ({ content }: MusicShareCardProps) => {
                     Play on Spotify
                   </Button>
                 )}
+                <PlayOnSpotifyButton
+                  spotify={musicData.spotifyUrl}
+                  meta={{
+                    title: musicData.title,
+                    subtitle: musicData.artist,
+                    imageUrl: musicData.imageUrl,
+                  }}
+                  label="Play here"
+                  variant="outline"
+                />
               </div>
             </div>
           </div>{" "}

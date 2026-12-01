@@ -1,10 +1,10 @@
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -12,13 +12,11 @@ import {
 } from "@/shared/ui/sidebar";
 import {
   Home,
-  LogOut,
   CalendarDays,
   Newspaper,
   MessageSquare,
   Users,
   DiscAlbum,
-  User,
   AudioLines,
   ShieldCheck,
 } from "lucide-react";
@@ -30,11 +28,9 @@ import {
   BAND_DASHBOARD_ROLES,
   hasRole,
 } from "@/shared/auth/permissions";
-import useLogout from "@/shared/auth/hooks/useLogout";
 import { cn } from "@/shared/utils/cn";
-import useProfileData from "@/features/profile/hooks/useProfileData";
 import type { ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation } from "react-router";
 
 type NavLinkItem = {
   id: number;
@@ -45,28 +41,8 @@ type NavLinkItem = {
 
 export function AppSidebar() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
 
   const { auth } = useAuth();
-  const { logout } = useLogout();
-
-  const { profile } = useProfileData(
-    auth?.username || "",
-    auth?.username || "",
-  );
-
-  const userInitials = auth?.username
-    ? auth.username.substring(0, 2).toUpperCase()
-    : "TS";
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  };
-
   const navigationLinks: NavLinkItem[] = [
     {
       id: 1,
@@ -187,58 +163,20 @@ export function AppSidebar() {
       collapsible="icon"
       className="border-r border-indigo-500/20 bg-gradient-to-b from-sidebar-background via-sidebar-background/95 to-sidebar-background shadow-md"
     >
-      <div
-        className={cn(
-          "px-4 py-3 m-2 rounded-lg transition-all duration-300 cursor-pointer",
-          pathname.startsWith(`${ROUTES.PROFILE}/${auth?.username}`)
-            ? "bg-gradient-to-r from-indigo-900/50 via-indigo-600/30 to-indigo-900/50 text-white shadow-md border border-indigo-500/30 animate-[gradient-shift_3s_ease_infinite]"
-            : "text-gray-400 hover:text-white hover:bg-white/5 hover:shadow-sm",
-        )}
-        onClick={() => navigate(`${ROUTES.PROFILE}/${auth?.username}`)}
-      >
-        <div className="flex items-center gap-3">
-          <Avatar
-            className={cn(
-              "h-10 w-10 border-2 shadow-md transition-all duration-300",
-              pathname.startsWith(`${ROUTES.PROFILE}/${auth?.username}`)
-                ? "border-indigo-500 shadow-indigo-500/20"
-                : "border-sidebar-accent hover:border-indigo-400",
-            )}
-          >
-            <AvatarImage
-              src={
-                profile?.profilePicture
-                  ? `data:image/png;base64,${profile.profilePicture}`
-                  : undefined
-              }
-              className="object-cover"
-              alt={auth?.username || "User"}
-            />
-            <AvatarFallback>{userInitials}</AvatarFallback>
+      <SidebarHeader className="px-2 pt-3 pb-1">
+        <Link
+          to={ROUTES.HOME}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xl font-semibold tracking-tight transition-colors hover:bg-white/5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          <Avatar className="h-9 w-9 shrink-0 bg-gradient-to-br from-blue-500 to-purple-600">
+            <AvatarImage src="/logo.png" alt="TuneSpace" />
+            <AvatarFallback>TS</AvatarFallback>
           </Avatar>
-          <div className="flex-1 overflow-hidden">
-            <div className="font-medium truncate text-sm">{auth?.username}</div>
-            <div
-              className={cn(
-                "text-xs truncate",
-                pathname.startsWith(`${ROUTES.PROFILE}/${auth?.username}`)
-                  ? "text-gray-200"
-                  : "text-gray-400",
-              )}
-            >
-              {auth?.role || "User"}
-            </div>
-          </div>
-          <User
-            className={cn(
-              "h-4 w-4",
-              pathname.startsWith(`${ROUTES.PROFILE}/${auth?.username}`)
-                ? "text-white"
-                : "text-gray-400",
-            )}
-          />
-        </div>
-      </div>
+          <span className="truncate group-data-[collapsible=icon]:hidden">
+            TuneSpace
+          </span>
+        </Link>
+      </SidebarHeader>
       <SidebarSeparator className="bg-gradient-to-r from-indigo-500/5 via-indigo-500/20 to-indigo-500/5 h-px my-2" />
       <SidebarContent>
         <SidebarGroup className="animate-[fade-in_0.4s_ease_forwards] opacity-0">
@@ -272,28 +210,6 @@ export function AppSidebar() {
           </>
         )}
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarGroup className="animate-[fade-in_0.6s_ease_forwards] opacity-0">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="Log Out"
-                  className="group/nav relative rounded-md border border-transparent transition-all duration-300 text-red-400 hover:border-red-500/20 hover:text-red-300 focus-visible:text-red-300"
-                  onClick={handleLogout}
-                >
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-1.5 left-0 w-1 rounded-full bg-transparent transition-colors duration-300 group-hover/nav:bg-red-500/30"
-                  />
-                  <LogOut className="h-4 w-4" />
-                  <span>Log Out</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarFooter>
     </Sidebar>
   );
 }
