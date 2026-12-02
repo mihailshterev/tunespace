@@ -15,6 +15,8 @@ import {
   LocationFilterControl,
   MapStyleControl,
 } from "@/features/events/components/map/map-controls";
+import { MAP_TILES } from "@/features/events/components/map/map-utils";
+import { useTheme } from "@/shared/theme/useTheme";
 
 interface MapViewProps {
   events?: MusicEvent[];
@@ -31,9 +33,12 @@ const MapView = ({
   const [userLocation, setUserLocation] = useState<[number, number] | null>(
     null
   );
-  const [mapStyle, setMapStyle] = useState<string>(
-    "https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png"
-  );
+  const { resolvedTheme } = useTheme();
+  // Follows the app theme until the user picks a style.
+  const [chosenMapStyle, setMapStyle] = useState<string | null>(null);
+  const mapStyle =
+    chosenMapStyle ??
+    (resolvedTheme === "dark" ? MAP_TILES.dark : MAP_TILES.light);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [eventToShare, setEventToShare] = useState<MusicEvent | null>(null);
 
@@ -120,7 +125,7 @@ const MapView = ({
             onEventClick={onEventClick}
             onEventShare={handleEventShare}
           />
-          <MapStyleControl setMapStyle={setMapStyle} />
+          <MapStyleControl value={mapStyle} setMapStyle={setMapStyle} />
         </MapContainer>
       )}
 

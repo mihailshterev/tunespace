@@ -37,7 +37,7 @@ const BandFollowButton = ({
       onClick={handleFollowToggle}
       disabled={isLoading}
       className={`gap-2 ${
-        isFollowing ? "text-red-500 border-red-200 hover:bg-red-50" : ""
+        isFollowing ? "text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-500/30 dark:hover:bg-red-500/10" : ""
       }`}
     >
       {isFollowing ? (

@@ -94,8 +94,8 @@ const ShareArtistModal = ({
       content += `📍 **Location:** ${artist.location}\n`;
     }
 
-    if (artist.relevanceScore && artist.relevanceScore > 80) {
-      content += `⭐ **High relevance match** (${artist.relevanceScore}% match)\n`;
+    if (artist.relevanceScore && artist.relevanceScore >= 0.8) {
+      content += `⭐ **High relevance match** (${Math.round(artist.relevanceScore * 100)}% match)\n`;
     }
 
     if (artist.listeners || artist.followers) {
@@ -116,7 +116,7 @@ const ShareArtistModal = ({
     if (artist.isRegistered && artist.id) {
       content += `This is a registered band on TuneSpace! Check out their profile.\n\n`;
     } else if (artist.externalUrl) {
-      content += `You can find them on Spotify: ${artist.externalUrl}\n\n`;
+      content += `Listen here: ${artist.externalUrl}\n\n`;
     }
 
     content += `What do you think? Anyone else listening to them?`;
@@ -238,8 +238,8 @@ const ShareArtistModal = ({
       content += `⭐ **Popularity:** ${artist.popularity}% on Spotify\n\n`;
     }
 
-    if (artist.relevanceScore && artist.relevanceScore > 80) {
-      content += `🎯 **Recommendation Match:** ${artist.relevanceScore}% - *Highly recommended for you!*\n\n`;
+    if (artist.relevanceScore && artist.relevanceScore >= 0.8) {
+      content += `🎯 **Recommendation Match:** ${Math.round(artist.relevanceScore * 100)}% - *Highly recommended for you!*\n\n`;
     }
 
     if (artist.similarArtists && artist.similarArtists.length > 0) {
@@ -303,13 +303,13 @@ const ShareArtistModal = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-2">
                   <h3 className="font-semibold text-lg">{artist.name}</h3>
-                  {artist.relevanceScore && artist.relevanceScore > 80 && (
+                  {artist.relevanceScore && artist.relevanceScore >= 0.8 && (
                     <Badge
                       variant="secondary"
-                      className="bg-yellow-100 text-yellow-800"
+                      className="bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300"
                     >
                       <Star className="h-3 w-3 mr-1" />
-                      {artist.relevanceScore}% match
+                      {Math.round(artist.relevanceScore * 100)}% match
                     </Badge>
                   )}
                 </div>
@@ -415,7 +415,7 @@ const ShareArtistModal = ({
                       value="new"
                       checked={shareMode === "new"}
                       onChange={() => setShareMode("new")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="new-thread"
@@ -432,7 +432,7 @@ const ShareArtistModal = ({
                       value="existing"
                       checked={shareMode === "existing"}
                       onChange={() => setShareMode("existing")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="existing-thread"

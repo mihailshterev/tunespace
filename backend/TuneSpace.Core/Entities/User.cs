@@ -13,6 +13,9 @@ public class User : IdentityUser<Guid>
     public DateTime? ExternalLoginLinkedAt { get; set; }
     public DateTime LastActiveDate { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Public Last.fm username whose listening history feeds recommendations. No OAuth needed.</summary>
+    public string? LastFmUsername { get; set; }
+
     /// <summary>
     /// Suspension is stored as an Identity lockout; sign-in does not use failed-attempt lockout,
     /// so an active lockout always means an administrator suspended the account.

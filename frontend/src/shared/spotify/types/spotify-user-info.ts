@@ -1,6 +1,8 @@
 export default interface SpotifyUserInfo {
   username: string;
-  followerCount: number;
+  /** Not returned to Spotify Development Mode apps. */
+  followerCount: number | null;
   profilePicture: string;
-  spotifyPlan: string;
+  /** Not returned to Spotify Development Mode apps. */
+  spotifyPlan: string | null;
 }

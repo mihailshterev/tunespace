@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { connectSpotifyAccount } from "@/shared/spotify/api/spotify.service";
 import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router";
@@ -10,7 +10,15 @@ function SpotifyConnectCallbackContent() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // An authorization code can be exchanged only once, but StrictMode (and re-renders) run effects again.
+  const hasStarted = useRef(false);
+
   useEffect(() => {
+    if (hasStarted.current) {
+      return;
+    }
+    hasStarted.current = true;
+
     const handleSpotifyConnect = async () => {
       try {
         const code = searchParams.get("code");
@@ -79,11 +87,11 @@ function SpotifyConnectCallbackContent() {
           <h1 className="text-xl font-bold text-red-600 mb-4">
             Connection Error
           </h1>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <p className="text-muted-foreground mb-6">{error}</p>
           <div className="flex gap-3 justify-center">
             <button
               onClick={() => navigate("/home")}
-              className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90"
+              className="bg-primary text-primary-foreground px-6 py-2 rounded-lg hover:bg-primary/90"
             >
               Back to Home
             </button>

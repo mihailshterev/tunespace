@@ -32,14 +32,15 @@ import SpotifyConnectionStatus from "@/shared/spotify/components/spotify-connect
 import SpotifyFallback from "@/shared/spotify/components/spotify-fallback";
 import type SpotifyArtist from "@/shared/spotify/types/spotify-artist";
 import QuickShareButton from "@/features/discovery/components/quick-share-button";
+import { LastFmSettingsSection } from "@/features/discovery/components/lastfm-link";
 import { Link } from "react-router";
 
 interface ProfileProps {
   username: string;
   spotifyProfileData: {
     profile: {
-      followerCount: number;
-      spotifyPlan: string;
+      followerCount: number | null;
+      spotifyPlan: string | null;
       profilePicture?: string;
     };
     topArtists?: Array<SpotifyArtist>;
@@ -300,7 +301,7 @@ const Profile = ({
                                   imageUrl: artist.images?.[0]?.url,
                                   externalUrl: `https://open.spotify.com/artist/${artist.id}`,
                                   followers: artist.followers?.total,
-                                  popularity: artist.popularity,
+                                  popularity: artist.popularity ?? undefined,
                                   isRegistered: false,
                                 }}
                                 variant="ghost"
@@ -442,14 +443,16 @@ const Profile = ({
                   </h2>
                   {spotifyProfileData?.profile ? (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="bg-accent p-4 rounded-lg text-center">
-                        <p className="text-muted-foreground text-sm">
-                          Spotify Followers
-                        </p>
-                        <p className="text-2xl font-bold text-accent-foreground">
-                          {spotifyProfileData.profile.followerCount || 0}
-                        </p>
-                      </div>
+                      {spotifyProfileData.profile.followerCount != null && (
+                        <div className="bg-accent p-4 rounded-lg text-center">
+                          <p className="text-muted-foreground text-sm">
+                            Spotify Followers
+                          </p>
+                          <p className="text-2xl font-bold text-accent-foreground">
+                            {spotifyProfileData.profile.followerCount}
+                          </p>
+                        </div>
+                      )}
                       <div
                         className="bg-accent p-4 rounded-lg text-center cursor-pointer hover:bg-accent/80 transition-colors"
                         onClick={() => setActiveTab("followers")}
@@ -617,6 +620,7 @@ const Profile = ({
                 userEmail={auth?.email || ""}
                 isExternalProvider={auth?.isExternalProvider || false}
               />
+              <LastFmSettingsSection />
             </TabsContent>
           )}
         </Tabs>

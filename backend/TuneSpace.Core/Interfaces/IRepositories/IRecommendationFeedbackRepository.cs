@@ -1,94 +1,69 @@
 using TuneSpace.Core.Entities;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Core.Interfaces.IRepositories;
 
 /// <summary>
-/// Repository interface for managing recommendation feedback data operations
+/// Stores recommendation impressions (one row per artist shown to a user) and the feedback given on them.
 /// </summary>
 public interface IRecommendationFeedbackRepository
 {
     /// <summary>
-    /// Retrieves a recommendation feedback by its unique identifier
+    /// Saves impressions for a list of recommendations shown to a user.
     /// </summary>
-    /// <param name="id">The unique identifier of the feedback</param>
-    /// <returns>The feedback if found, null otherwise</returns>
-    Task<RecommendationFeedback?> GetByIdAsync(Guid id);
+    Task InsertRangeAsync(IEnumerable<RecommendationFeedback> impressions);
 
     /// <summary>
-    /// Retrieves all feedback entries for a specific user
+    /// Adds an impression; it's saved by <c>IUnitOfWork.SaveChangesAsync</c>.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <returns>A collection of feedback entries for the user</returns>
-    Task<List<RecommendationFeedback>> GetByUserIdAsync(string userId);
+    void Add(RecommendationFeedback impression);
 
     /// <summary>
-    /// Retrieves feedback entries for a user within a specific time period
+    /// Artist names shown to the user since <paramref name="since"/>, with when each row was recorded.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <param name="daysPeriod">The number of days to look back</param>
-    /// <returns>A collection of feedback entries within the time period</returns>
-    Task<List<RecommendationFeedback>> GetUserFeedbackHistoryAsync(string userId, int daysPeriod = 30);
+    Task<List<(string BandName, DateTime RecommendedAt)>> GetRecommendedSinceAsync(Guid userId, DateTime since);
 
     /// <summary>
-    /// Retrieves feedback entries for a specific band
+    /// The user's most recent impression of an artist (case-insensitive name match), tracked so changes are saved by
+    /// <c>IUnitOfWork.SaveChangesAsync</c>.
     /// </summary>
-    /// <param name="bandId">The unique identifier of the band</param>
-    /// <returns>A collection of feedback entries for the band</returns>
-    Task<List<RecommendationFeedback>> GetByBandIdAsync(string bandId);
+    Task<RecommendationFeedback?> GetLatestImpressionAsync(Guid userId, string bandName, DateTime since);
 
     /// <summary>
-    /// Retrieves feedback entries by user and band
+    /// Read-only feedback the user gave since <paramref name="since"/>.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <param name="bandId">The unique identifier of the band</param>
-    /// <returns>A collection of feedback entries for the user and band combination</returns>
-    Task<List<RecommendationFeedback>> GetByUserAndBandAsync(string userId, string bandId);
+    Task<List<RecommendationFeedback>> GetFeedbackGivenSinceAsync(Guid userId, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets the count of feedback entries by type for a user
+    /// Read-only impressions recorded since <paramref name="since"/> that received feedback.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <param name="feedbackType">The type of feedback to count</param>
-    /// <returns>The count of feedback entries of the specified type</returns>
-    Task<int> GetCountByUserAndTypeAsync(string userId, FeedbackType feedbackType);
+    Task<List<RecommendationFeedback>> GetAnsweredImpressionsSinceAsync(Guid userId, DateTime since);
 
     /// <summary>
-    /// Gets the total count of feedback entries for a user
+    /// Deletes impressions recorded before <paramref name="before"/> that never received feedback.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <returns>The total count of feedback entries</returns>
-    Task<int> GetTotalCountByUserAsync(string userId);
+    Task<int> DeleteUnansweredBeforeAsync(Guid userId, DateTime before);
 
     /// <summary>
-    /// Creates a new recommendation feedback entry
+    /// Distinct names of artists the user liked since <paramref name="since"/>.
     /// </summary>
-    /// <param name="feedback">The feedback entity to create</param>
-    /// <returns>The created feedback entity with generated values</returns>
-    Task<RecommendationFeedback> InsertAsync(RecommendationFeedback feedback);
+    Task<List<string>> GetLikedBandNamesAsync(Guid userId, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates an existing recommendation feedback entry
+    /// Likes by other users of any of <paramref name="lowerCaseNames"/> since <paramref name="since"/>, with the name
+    /// lower-cased.
     /// </summary>
-    /// <param name="feedback">The feedback entity with updated values</param>
-    Task UpdateAsync(RecommendationFeedback feedback);
+    Task<List<(Guid UserId, string LowerCaseName)>> GetLikesOfArtistsByOthersAsync(
+        Guid excludedUserId, IReadOnlyCollection<string> lowerCaseNames, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes a recommendation feedback entry
+    /// Every like given by <paramref name="userIds"/> since <paramref name="since"/>.
     /// </summary>
-    /// <param name="id">The unique identifier of the feedback to delete</param>
-    Task DeleteAsync(Guid id);
+    Task<List<LikedArtist>> GetLikesByUsersAsync(IReadOnlyCollection<Guid> userIds, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets engagement metrics aggregated for a user
+    /// How often a band was recommended since <paramref name="since"/>, matched by ID or name, and how many of those
+    /// impressions got a like or a follow.
     /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <returns>A dictionary containing engagement metric names and values</returns>
-    Task<Dictionary<string, double>> GetUserEngagementMetricsAsync(string userId);
-
-    /// <summary>
-    /// Calculates the overall recommendation success rate for a user
-    /// </summary>
-    /// <param name="userId">The unique identifier of the user</param>
-    /// <returns>The success rate as a percentage (0.0 to 1.0)</returns>
-    Task<double> GetUserSuccessRateAsync(string userId);
+    Task<(int Shown, int Positive)> GetReactionStatsAsync(string bandId, string bandName, DateTime since, CancellationToken cancellationToken = default);
 }

@@ -137,6 +137,9 @@ namespace TuneSpace.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("BandId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("BandcampUrl")
                         .HasColumnType("text");
 
@@ -151,7 +154,10 @@ namespace TuneSpace.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<Vector>("Embedding")
-                        .HasColumnType("vector(384)");
+                        .HasColumnType("vector(768)");
+
+                    b.Property<string>("EmbeddingModel")
+                        .HasColumnType("text");
 
                     b.Property<int?>("Followers")
                         .HasColumnType("integer");
@@ -192,6 +198,8 @@ namespace TuneSpace.Infrastructure.Migrations
                     b.HasIndex("ArtistName")
                         .IsUnique();
 
+                    b.HasIndex("BandId");
+
                     b.HasIndex("DataSource");
 
                     b.HasIndex("SpotifyId");
@@ -213,6 +221,9 @@ namespace TuneSpace.Infrastructure.Migrations
 
                     b.Property<byte[]>("CoverImage")
                         .HasColumnType("bytea");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
                         .HasColumnType("text");
@@ -386,6 +397,12 @@ namespace TuneSpace.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<double>("Adventurousness")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("AdventurousnessSetByUser")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -395,8 +412,9 @@ namespace TuneSpace.Infrastructure.Migrations
                     b.Property<double>("ExplorationFactor")
                         .HasColumnType("double precision");
 
-                    b.Property<double>("GenreMatchWeight")
-                        .HasColumnType("double precision");
+                    b.Property<string>("FactorWeights")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("LastAdaptation")
                         .HasColumnType("timestamp with time zone");
@@ -407,31 +425,13 @@ namespace TuneSpace.Infrastructure.Migrations
                     b.Property<double>("LearningRate")
                         .HasColumnType("double precision");
 
-                    b.Property<double>("ListenerScoreWeight")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("LocationMatchWeight")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("NewReleaseWeight")
-                        .HasColumnType("double precision");
-
                     b.Property<int>("PositiveFeedbackCount")
                         .HasColumnType("integer");
 
                     b.Property<int>("RecommendationCount")
                         .HasColumnType("integer");
 
-                    b.Property<double>("RegisteredBandWeight")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("SimilarArtistWeight")
-                        .HasColumnType("double precision");
-
                     b.Property<double>("SuccessRate")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("UndergroundBandWeight")
                         .HasColumnType("double precision");
 
                     b.Property<Guid>("UserId")
@@ -837,7 +837,7 @@ namespace TuneSpace.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<Vector>("UserPreferenceEmbedding")
-                        .HasColumnType("vector(384)");
+                        .HasColumnType("vector(768)");
 
                     b.Property<string>("UserRecentlyPlayed")
                         .IsRequired()
@@ -913,6 +913,9 @@ namespace TuneSpace.Infrastructure.Migrations
                     b.Property<bool>("SharedRecommendation")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Source")
+                        .HasColumnType("text");
+
                     b.Property<TimeSpan?>("TimeSpentListening")
                         .HasColumnType("interval");
 
@@ -987,6 +990,9 @@ namespace TuneSpace.Infrastructure.Migrations
 
                     b.Property<DateTime>("LastActiveDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastFmUsername")
+                        .HasColumnType("text");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
@@ -1120,6 +1126,14 @@ namespace TuneSpace.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TuneSpace.Core.Entities.ArtistEmbedding", b =>
+                {
+                    b.HasOne("TuneSpace.Core.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("TuneSpace.Core.Entities.BandChat", b =>

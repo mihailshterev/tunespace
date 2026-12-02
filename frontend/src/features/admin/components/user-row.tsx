@@ -159,7 +159,7 @@ export function UserRow({
           className={cn(
             "gap-1.5",
             !user.isSuspended &&
-              "text-red-400 hover:text-red-300 hover:bg-red-500/10",
+              "text-red-600 hover:text-red-700 hover:bg-red-500/10 dark:text-red-400 dark:hover:text-red-300",
           )}
         >
           {user.isSuspended ? (

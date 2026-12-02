@@ -94,12 +94,27 @@ export const register = async (data: RegisterData): Promise<{ id: string }> => {
   };
 };
 
-export const refreshToken = async (): Promise<AuthResponse> => {
+let refreshInFlight: Promise<AuthResponse> | null = null;
+
+/**
+ * Exchanges the refresh-token cookie for a new access token. The server rotates the refresh token on every call,
+ * so concurrent callers share one request; a second request would send the already-rotated token and fail.
+ */
+export const refreshToken = (): Promise<AuthResponse> => {
+  refreshInFlight ??= requestNewTokens().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+};
+
+const requestNewTokens = async (): Promise<AuthResponse> => {
   const response = await httpClient.post(
     ENDPOINTS.REFRESH_TOKEN,
     {},
     {
       withCredentials: true,
+      // A 401 here means the session is over; it must not trigger another refresh.
+      skipAuthRefresh: true,
     }
   );
 

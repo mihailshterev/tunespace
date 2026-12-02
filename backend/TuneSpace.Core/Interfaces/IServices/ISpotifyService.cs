@@ -49,8 +49,10 @@ public interface ISpotifyService
     /// Gets a user's top artists from Spotify
     /// </summary>
     /// <param name="token">Spotify access token</param>
+    /// <param name="timeRange">short_term (~4 weeks), medium_term (~6 months) or long_term (~1 year)</param>
+    /// <param name="limit">Number of artists, up to 50</param>
     /// <returns>List of user's top artists</returns>
-    Task<List<SpotifyArtistDTO>> GetUserTopArtistsAsync(string token);
+    Task<List<SpotifyArtistDTO>> GetUserTopArtistsAsync(string token, string timeRange = "short_term", int limit = 5);
 
     /// <summary>
     /// Gets a user's recently played tracks on Spotify
@@ -75,14 +77,6 @@ public interface ISpotifyService
     /// <param name="artistId">Spotify artist ID</param>
     /// <returns>Artist information</returns>
     Task<SpotifyArtistDTO> GetArtistAsync(string token, string artistId);
-
-    /// <summary>
-    /// Gets information for multiple artists from Spotify
-    /// </summary>
-    /// <param name="token">Spotify access token</param>
-    /// <param name="artistIds">Comma-separated list of Spotify artist IDs</param>
-    /// <returns>List of artist information</returns>
-    Task<List<SpotifyArtistDTO>> GetSeveralArtistsAsync(string token, string artistIds);
 
     /// <summary>
     /// Gets a user's top songs from Spotify

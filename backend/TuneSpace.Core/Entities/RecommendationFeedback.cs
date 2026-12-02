@@ -19,6 +19,9 @@ public class RecommendationFeedback
     public bool SavedForLater { get; set; } = false;
     public TimeSpan? TimeSpentListening { get; set; }
     public Dictionary<string, double> ScoringFactors { get; set; } = [];
+
+    /// <summary>Comma-separated sources that suggested the band, e.g. "Similar artists,Local scene".</summary>
+    public string? Source { get; set; }
     public double CalculatedSuccess { get; set; } = 0.0;
     public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
 

@@ -14,17 +14,17 @@ export function LandingView() {
   return (
     <div className="flex flex-col gap-12 pb-12">
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-900/40 via-purple-800/40 to-pink-800/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,theme(colors.blue.700/30),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,theme(colors.purple.700/30),transparent_70%)]" />
-        <div className="absolute inset-0 bg-black/10" />
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 dark:from-blue-900/40 dark:via-purple-800/40 dark:to-pink-800/40" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,theme(colors.blue.300/30),transparent_70%)] dark:bg-[radial-gradient(circle_at_top_right,theme(colors.blue.700/30),transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,theme(colors.purple.300/30),transparent_70%)] dark:bg-[radial-gradient(circle_at_bottom_left,theme(colors.purple.700/30),transparent_70%)]" />
+        <div className="absolute inset-0 dark:bg-black/10" />
         <div className="absolute inset-0 bg-grid-white/5 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))]" />
 
         <div className="container relative mx-auto py-24 px-4 flex flex-col items-center text-center gap-6">
-          <h1 className="text-4xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-300 via-purple-300 to-pink-300 drop-shadow-sm">
+          <h1 className="text-4xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 drop-shadow-sm dark:from-blue-300 dark:via-purple-300 dark:to-pink-300">
             Discover Your Sound Universe
           </h1>
-          <p className="text-xl max-w-2xl text-gray-100 drop-shadow-sm">
+          <p className="text-xl max-w-2xl text-gray-700 drop-shadow-sm dark:text-gray-100">
             Connect with artists, discover new music, and join a community of
             music enthusiasts all in one place.
           </p>
@@ -114,19 +114,19 @@ export function LandingView() {
                   </div>
 
                   <div
-                    className="absolute -top-2 -right-2 text-yellow-300 animate-bounce"
+                    className="absolute -top-2 -right-2 text-yellow-500 dark:text-yellow-300 animate-bounce"
                     style={{ animationDelay: "0.5s" }}
                   >
                     <Music className="h-5 w-5" />
                   </div>
                   <div
-                    className="absolute -bottom-1 -left-2 text-pink-300 animate-bounce"
+                    className="absolute -bottom-1 -left-2 text-pink-500 dark:text-pink-300 animate-bounce"
                     style={{ animationDelay: "1.5s" }}
                   >
                     <Heart className="h-4 w-4" />
                   </div>
                   <div
-                    className="absolute top-1/2 -left-3 text-cyan-300 animate-bounce"
+                    className="absolute top-1/2 -left-3 text-cyan-500 dark:text-cyan-300 animate-bounce"
                     style={{ animationDelay: "2s" }}
                   >
                     <PlayCircle className="h-4 w-4" />

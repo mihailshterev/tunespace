@@ -3,15 +3,16 @@ using System.ComponentModel.DataAnnotations;
 namespace TuneSpace.Core.DTOs.Requests.MusicDiscovery;
 
 /// <summary>
-/// User preferences for music discovery without requiring Spotify connection
+/// Explicit preferences for music discovery. Works with or without a connected Spotify or Last.fm account.
 /// </summary>
 public record UserPreferencesRequest(
     [Required]
     List<string> Genres,
-
     string? Location,
-
     List<string>? PreferredArtists = null,
-
-    int? MaxRecommendations = 20
+    int? MaxRecommendations = 30,
+    [Range(0.0, 1.0)]
+    double? Adventurousness = null,
+    bool IncludeKnownArtists = false,
+    bool UseLocation = true
 );

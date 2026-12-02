@@ -137,7 +137,7 @@ export function AppSidebar() {
                 className={cn(
                   "absolute inset-y-1.5 left-0 w-1 rounded-full transition-colors duration-300",
                   isActive
-                    ? "bg-indigo-500 shadow-[0_0_8px_rgba(var(--sidebar-primary-rgb),0.5)]"
+                    ? "bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)]"
                     : "bg-transparent group-hover/nav:bg-indigo-500/30",
                 )}
               />
@@ -145,8 +145,8 @@ export function AppSidebar() {
                 className={cn(
                   "shrink-0 transition-colors duration-300",
                   isActive
-                    ? "text-indigo-100"
-                    : "text-indigo-200/80 group-hover/nav:text-indigo-300",
+                    ? "text-indigo-600 dark:text-indigo-100"
+                    : "text-indigo-500/70 group-hover/nav:text-indigo-600 dark:text-indigo-200/80 dark:group-hover/nav:text-indigo-300",
                 )}
               >
                 {link.icon}
@@ -166,7 +166,7 @@ export function AppSidebar() {
       <SidebarHeader className="px-2 pt-3 pb-1">
         <Link
           to={ROUTES.HOME}
-          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xl font-semibold tracking-tight transition-colors hover:bg-white/5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xl font-semibold tracking-tight transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <Avatar className="h-9 w-9 shrink-0 bg-gradient-to-br from-blue-500 to-purple-600">
             <AvatarImage src="/logo.png" alt="TuneSpace" />
@@ -180,7 +180,7 @@ export function AppSidebar() {
       <SidebarSeparator className="bg-gradient-to-r from-indigo-500/5 via-indigo-500/20 to-indigo-500/5 h-px my-2" />
       <SidebarContent>
         <SidebarGroup className="animate-[fade-in_0.4s_ease_forwards] opacity-0">
-          <SidebarGroupLabel className="text-indigo-100/70 font-semibold">
+          <SidebarGroupLabel className="text-indigo-600/80 font-semibold dark:text-indigo-100/70">
             Music & Management
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -189,7 +189,7 @@ export function AppSidebar() {
         </SidebarGroup>
         <SidebarSeparator className="bg-indigo-300/10" />
         <SidebarGroup className="animate-[fade-in_0.5s_ease_forwards] opacity-0">
-          <SidebarGroupLabel className="text-indigo-100/70 font-semibold">
+          <SidebarGroupLabel className="text-indigo-600/80 font-semibold dark:text-indigo-100/70">
             Content
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -200,7 +200,7 @@ export function AppSidebar() {
           <>
             <SidebarSeparator className="bg-indigo-300/10" />
             <SidebarGroup className="animate-[fade-in_0.55s_ease_forwards] opacity-0">
-              <SidebarGroupLabel className="text-indigo-100/70 font-semibold">
+              <SidebarGroupLabel className="text-indigo-600/80 font-semibold dark:text-indigo-100/70">
                 Administration
               </SidebarGroupLabel>
               <SidebarGroupContent>

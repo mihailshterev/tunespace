@@ -1,100 +1,84 @@
 import { useEffect, useState } from "react";
 import useAuth from "./useAuth";
-import useRefreshToken from "./useRefreshToken";
-import { checkCurrentUser } from "@/shared/auth/api/auth.service";
+import { useAuthStore } from "@/shared/auth/state/auth-store";
+import { checkCurrentUser, refreshToken } from "@/shared/auth/api/auth.service";
+import { refreshSpotifyToken } from "@/shared/spotify/api/spotify.service";
+
+let initialization: Promise<void> | null = null;
+let initializationDone = false;
 
 /**
- * Custom hook to handle authentication initialization
- * Attempts to restore auth state from HTTP-only cookies on app load
+ * Restores the session from the HTTP-only cookies. Runs once per page load and is shared by every component that
+ * needs it, so guards and pages don't each start their own (racing) token refresh.
  */
+const restoreSession = async () => {
+  const { auth, updateAuth, clearAuth } = useAuthStore.getState();
+
+  if (auth?.accessToken && auth?.username) {
+    return;
+  }
+
+  try {
+    // A 401 here makes the HTTP client refresh the session and retry, so null means there is no session.
+    const currentUser = await checkCurrentUser();
+    if (!currentUser?.username) {
+      clearAuth();
+      return;
+    }
+
+    const accessToken =
+      useAuthStore.getState().auth.accessToken ||
+      (await refreshToken()).accessToken;
+
+    updateAuth({
+      id: currentUser.id,
+      username: currentUser.username,
+      email: currentUser.email,
+      accessToken,
+      role: currentUser.role,
+      isExternalProvider: currentUser.isExternalProvider,
+    });
+
+    try {
+      await refreshSpotifyToken();
+    } catch {
+      // Spotify is optional; the session works without it.
+    }
+  } catch (error) {
+    console.error("Auth initialization failed:", error);
+    clearAuth();
+  }
+};
+
 const useAuthInitialization = () => {
-  const { auth, updateAuth, clearAuth, isLoggingOut } = useAuth();
-  const { refresh, refreshSpotifyToken, isRefreshing, isRefreshingSpotify } =
-    useRefreshToken();
-  const [isInitialized, setIsInitialized] = useState(false);
+  const { auth, isLoggingOut } = useAuth();
+  const [isInitialized, setIsInitialized] = useState(initializationDone);
 
   useEffect(() => {
+    if (isInitialized) {
+      return;
+    }
+
     let isMounted = true;
 
-    const initializeAuth = async () => {
-      try {
-        if (auth?.accessToken && auth?.username) {
-          if (isMounted) {
-            setIsInitialized(true);
-          }
-          return;
-        }
+    initialization ??= restoreSession().finally(() => {
+      initializationDone = true;
+    });
 
-        const currentUser = await checkCurrentUser();
-
-        if (currentUser && currentUser.username) {
-          try {
-            const refreshResult = await refresh();
-            updateAuth({
-              id: currentUser.id,
-              username: currentUser.username,
-              email: currentUser.email,
-              accessToken: refreshResult.accessToken,
-              role: currentUser.role,
-              isExternalProvider: currentUser.isExternalProvider,
-            });
-
-            try {
-              await refreshSpotifyToken();
-            } catch {
-              console.log(
-                "Spotify token refresh failed, continuing without it"
-              );
-            }
-          } catch (refreshError) {
-            console.error(
-              "Token refresh failed during initialization:",
-              refreshError
-            );
-            clearAuth();
-          }
-        } else {
-          try {
-            await refresh();
-
-            try {
-              await refreshSpotifyToken();
-            } catch {
-              console.log(
-                "Spotify token refresh failed, continuing without it"
-              );
-            }
-          } catch {
-            console.log(
-              "Authentication initialization failed, user needs to login"
-            );
-            clearAuth();
-          }
-        }
-      } catch (error) {
-        console.error("Auth initialization failed:", error);
-        clearAuth();
-      } finally {
-        if (isMounted) {
-          setIsInitialized(true);
-        }
+    initialization.then(() => {
+      if (isMounted) {
+        setIsInitialized(true);
       }
-    };
-
-    if (!isInitialized) {
-      initializeAuth();
-    }
+    });
 
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInitialized]);
 
   return {
     isInitialized,
-    isInitializing:
-      !isInitialized || isRefreshing || isRefreshingSpotify || isLoggingOut,
+    isInitializing: !isInitialized || isLoggingOut,
     hasValidAuth: Boolean(auth?.accessToken && auth?.username && !isLoggingOut),
   };
 };

@@ -20,7 +20,7 @@
   bottom: 10px;
   right: 10px;
   z-index: 40;
-  background: white;
+  background: hsl(var(--background));
   padding: 5px;
   border-radius: 4px;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
@@ -51,8 +51,8 @@
 }
 
 .light-theme .event-popup-title {
-  background: hsl(24.6 95% 53.1%);
-  color: hsl(60 9.1% 97.8%);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   margin: 0;
   padding: 10px 15px;
   font-size: 16px;
@@ -60,7 +60,7 @@
 }
 
 .light-theme .event-popup-band {
-  background: hsl(25 95% 50%);
+  background: color-mix(in srgb, hsl(var(--primary)) 80%, black);
   color: white;
   padding: 5px 15px;
   font-size: 12px;
@@ -87,8 +87,8 @@
 
 .light-theme .event-popup-button {
   display: block;
-  background: hsl(24.6 95% 53.1%);
-  color: white;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   text-align: center;
   padding: 8px 15px;
   text-decoration: none;
@@ -100,7 +100,7 @@
 }
 
 .light-theme .event-popup-button:hover {
-  background: hsl(25 95% 50%);
+  background: color-mix(in srgb, hsl(var(--primary)) 85%, black);
 }
 
 .light-theme .event-popup-share-button {
@@ -133,8 +133,8 @@
 }
 
 .dark-theme .event-popup-title {
-  background: hsl(199 89% 48%);
-  color: hsl(213 31% 91%);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   margin: 0;
   padding: 10px 15px;
   font-size: 16px;
@@ -173,8 +173,8 @@
 
 .dark-theme .event-popup-button {
   display: block;
-  background: hsl(199 89% 48%);
-  color: white;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   text-align: center;
   padding: 8px 15px;
   text-decoration: none;
@@ -186,7 +186,7 @@
 }
 
 .dark-theme .event-popup-button:hover {
-  background: hsl(210 89% 40%);
+  background: color-mix(in srgb, hsl(var(--primary)) 85%, white);
 }
 
 .dark-theme .event-popup-share-button {

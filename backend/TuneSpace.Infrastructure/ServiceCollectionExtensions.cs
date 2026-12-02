@@ -135,8 +135,10 @@ public static class ServiceCollectionExtensions
             options.Password.RequireUppercase = false;
             options.Password.RequireNonAlphanumeric = false;
             options.Password.RequiredLength = 6;
-            options.User.RequireUniqueEmail = true;
+            // Uniqueness is enforced by OptionalUniqueEmailValidator, which also allows Spotify users without an email.
+            options.User.RequireUniqueEmail = false;
         }).AddRoles<ApplicationRole>()
+        .AddUserValidator<OptionalUniqueEmailValidator>()
         .AddEntityFrameworkStores<TuneSpaceDbContext>()
         .AddDefaultTokenProviders();
 
@@ -196,6 +198,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IArtistEmbeddingRepository, ArtistEmbeddingRepository>();
         services.AddScoped<IRecommendationContextRepository, RecommendationContextRepository>();
         services.AddScoped<IRecommendationFeedbackRepository, RecommendationFeedbackRepository>();
+        services.AddScoped<IDynamicScoringWeightsRepository, DynamicScoringWeightsRepository>();
+        services.AddScoped<IGenreEvolutionRepository, GenreEvolutionRepository>();
 
         return services;
     }
@@ -206,6 +210,9 @@ public static class ServiceCollectionExtensions
         {
             var endpoint = provider.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;
             client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
+
+            // Generation has its own, shorter timeout (OllamaOptions.GenerateTimeoutSeconds); this is a backstop.
+            client.Timeout = TimeSpan.FromMinutes(3);
         });
 
         services.AddHttpClient<ILastFmClient, LastFmClient>(client =>
@@ -264,7 +271,8 @@ public static class ServiceCollectionExtensions
 
         services.AddHttpClient<IMusicBrainzClient, MusicBrainzClient>(client =>
         {
-            client.DefaultRequestHeaders.Add("User-Agent", "TuneSpace/1.0");
+            // MusicBrainz requires a User-Agent naming the app and a way to contact its maintainer; anonymous clients get throttled or blocked.
+            client.DefaultRequestHeaders.Add("User-Agent", "TuneSpace/1.0 (https://github.com/mihailshterev/tunespace)");
         })
         .AddResilienceHandler(
             "musicBrainzResiliencePipeline", pipeline =>

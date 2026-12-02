@@ -25,6 +25,7 @@ public sealed class AppHostTests
         Assert.Contains(ResourceNames.Database, resourceNames);
         Assert.Contains(ResourceNames.Ollama, resourceNames);
         Assert.Contains(ResourceNames.OllamaModel, resourceNames);
+        Assert.Contains(ResourceNames.OllamaEmbeddingModel, resourceNames);
         Assert.Contains(ResourceNames.Api, resourceNames);
         Assert.Contains(ResourceNames.Frontend, resourceNames);
     }
@@ -43,6 +44,22 @@ public sealed class AppHostTests
         // Assert - the vector columns need the pgvector extension, which the stock postgres image lacks.
         Assert.Equal(PostgresConfig.Image, image.Image);
         Assert.Equal(PostgresConfig.Digest, image.SHA256);
+    }
+
+    [Fact]
+    public async Task Ollama_ShouldUseThePinnedImage()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.TuneSpace_AppHost>(ct);
+
+        // Act
+        var image = appHost.Resources.Single(r => r.Name == ResourceNames.Ollama)
+            .Annotations.OfType<ContainerImageAnnotation>().Single();
+
+        // Assert - the integration's default image is too old to pull Gemma 4 and EmbeddingGemma 2.
+        Assert.Equal(OllamaConfig.Image, image.Image);
+        Assert.Equal(OllamaConfig.Digest, image.SHA256);
     }
 
     [Fact]
@@ -81,5 +98,6 @@ public sealed class AppHostTests
         // Assert
         Assert.Contains("Ollama__Endpoint", env);
         Assert.Equal(OllamaConfig.Model, Assert.Contains("Ollama__Model", env));
+        Assert.Equal(OllamaConfig.EmbeddingModel, Assert.Contains("Ollama__EmbeddingModel", env));
     }
 }

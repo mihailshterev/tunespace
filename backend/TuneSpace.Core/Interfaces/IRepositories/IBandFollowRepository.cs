@@ -1,4 +1,5 @@
 using TuneSpace.Core.Entities;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Core.Interfaces.IRepositories;
 
@@ -65,4 +66,35 @@ public interface IBandFollowRepository
     /// <param name="bandId">ID of the band being followed</param>
     /// <returns>True if the relationship was found and removed, false otherwise</returns>
     Task<bool> DeleteBandFollowAsync(Guid userId, Guid bandId);
+
+    /// <summary>
+    /// The bands a user follows, with their names and genres.
+    /// </summary>
+    Task<List<FollowedBandInfo>> GetFollowedBandInfoAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// IDs of the users following a band.
+    /// </summary>
+    Task<List<Guid>> GetFollowerIdsAsync(Guid bandId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Follows of any of <paramref name="bandIds"/> by users other than <paramref name="excludedUserId"/>.
+    /// </summary>
+    Task<List<FollowPair>> GetFollowsOfBandsAsync(IReadOnlyCollection<Guid> bandIds, Guid excludedUserId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Every follow made by any of <paramref name="userIds"/>.
+    /// </summary>
+    Task<List<FollowPair>> GetFollowsByUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The bands, other than <paramref name="excludedBandId"/>, most followed by <paramref name="userIds"/>, keeping only
+    /// bands at least <paramref name="minFollowers"/> of them follow.
+    /// </summary>
+    Task<List<NamedCount>> GetTopBandsFollowedByAsync(IReadOnlyCollection<Guid> userIds, Guid excludedBandId, int minFollowers, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Distinct IDs of users following any band named in <paramref name="bandNames"/>, except <paramref name="excludedUserIds"/>.
+    /// </summary>
+    Task<List<Guid>> GetFollowerIdsOfBandsNamedAsync(IReadOnlyCollection<string> bandNames, IReadOnlyCollection<Guid> excludedUserIds, CancellationToken cancellationToken = default);
 }

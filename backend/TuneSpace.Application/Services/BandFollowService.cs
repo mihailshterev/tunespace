@@ -3,6 +3,7 @@ using TuneSpace.Core.DTOs.Responses.User;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Application.Services;
 
@@ -10,8 +11,10 @@ internal class BandFollowService(
     IBandFollowRepository bandFollowRepository,
     IBandRepository bandRepository,
     IUserRepository userRepository,
+    IAdaptiveLearningService adaptiveLearningService,
     ILogger<BandFollowService> logger) : IBandFollowService
 {
+    private readonly IAdaptiveLearningService _adaptiveLearningService = adaptiveLearningService;
     private readonly IBandFollowRepository _bandFollowRepository = bandFollowRepository;
     private readonly IBandRepository _bandRepository = bandRepository;
     private readonly IUserRepository _userRepository = userRepository;
@@ -139,6 +142,8 @@ internal class BandFollowService(
 
             await _bandFollowRepository.InsertBandFollowAsync(bandFollow);
             _logger.LogInformation("User {UserId} successfully followed band {BandId}", userId, bandId);
+
+            await RecordFollowSignalAsync(userId, band.Name);
             return true;
         }
         catch (Exception ex)
@@ -170,6 +175,21 @@ internal class BandFollowService(
         {
             _logger.LogError(ex, "Error when user {UserId} attempting to unfollow band {BandId}", userId, bandId);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Following a band that was recommended is a strong signal for the recommender. It must never block the follow.
+    /// </summary>
+    private async Task RecordFollowSignalAsync(Guid userId, string bandName)
+    {
+        try
+        {
+            await _adaptiveLearningService.ProcessInteractionAsync(userId, new RecommendationInteraction(bandName, "follow", 0, []));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not record the follow as recommendation feedback");
         }
     }
 }

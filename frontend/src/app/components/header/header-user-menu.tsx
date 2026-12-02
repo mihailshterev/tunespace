@@ -40,7 +40,7 @@ const HeaderUserMenu = () => {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm font-normal tracking-normal transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+          className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm font-normal tracking-normal transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
           aria-label="Open user menu"
         >
           <Avatar className="h-8 w-8 border border-indigo-500/30">
@@ -78,7 +78,7 @@ const HeaderUserMenu = () => {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={handleLogout}
-          className="cursor-pointer text-red-400 focus:text-red-300"
+          className="cursor-pointer text-red-600 focus:text-red-700 dark:text-red-400 dark:focus:text-red-300"
         >
           <LogOut className="mr-2 h-4 w-4" />
           Log Out

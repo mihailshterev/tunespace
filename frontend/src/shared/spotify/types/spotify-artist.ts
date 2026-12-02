@@ -1,11 +1,13 @@
 export default interface SpotifyArtist {
   id: string;
   name: string;
-  popularity: number;
+  /** Not returned to Spotify Development Mode apps. */
+  popularity?: number | null;
   genres: string[];
-  followers: {
+  /** Not returned to Spotify Development Mode apps. */
+  followers?: {
     total: number;
-  };
+  } | null;
   images: {
     url: string;
     height: number;

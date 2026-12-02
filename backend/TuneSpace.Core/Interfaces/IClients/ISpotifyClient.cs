@@ -23,8 +23,10 @@ public interface ISpotifyClient
     /// Retrieves the current user's top artists.
     /// </summary>
     /// <param name="token">The access token for authentication.</param>
+    /// <param name="timeRange">short_term (~4 weeks), medium_term (~6 months) or long_term (~1 year).</param>
+    /// <param name="limit">Number of artists, up to 50.</param>
     /// <returns>HTTP response containing the user's top artists.</returns>
-    Task<HttpResponseMessage> GetUserTopArtists(string token);
+    Task<HttpResponseMessage> GetUserTopArtists(string token, string timeRange = "short_term", int limit = 5);
 
     /// <summary>
     /// Retrieves the artists that the current user follows.
@@ -58,14 +60,6 @@ public interface ISpotifyClient
     /// <param name="artistId">The Spotify ID of the artist.</param>
     /// <returns>HTTP response containing detailed information about the requested artist.</returns>
     Task<HttpResponseMessage> GetArtist(string token, string artistId);
-
-    /// <summary>
-    /// Retrieves information about multiple artists in a single request.
-    /// </summary>
-    /// <param name="token">The access token for authentication.</param>
-    /// <param name="artistIds">Comma-separated list of the Spotify IDs for the artists.</param>
-    /// <returns>HTTP response containing information about the requested artists.</returns>
-    Task<HttpResponseMessage> GetSeveralArtists(string token, string artistIds);
 
     /// <summary>
     /// Searches for songs matching the provided search term.

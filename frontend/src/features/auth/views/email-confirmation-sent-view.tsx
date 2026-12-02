@@ -41,25 +41,25 @@ function EmailConfirmationSentContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white/10 backdrop-blur-md rounded-2xl p-8 shadow-xl border border-white/20">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-card text-card-foreground rounded-2xl p-8 shadow-xl border">
         <div className="text-center">
           <div className="mb-6">
-            <Mail className="w-16 h-16 text-indigo-400 mx-auto" />
+            <Mail className="w-16 h-16 text-indigo-500 mx-auto" />
           </div>
 
-          <h1 className="text-2xl font-bold text-white mb-4">
+          <h1 className="text-2xl font-bold text-foreground mb-4">
             Check Your Email
           </h1>
 
-          <p className="text-gray-300 mb-6">
+          <p className="text-muted-foreground mb-6">
             We&apos;ve sent a confirmation email to{" "}
-            <span className="font-semibold text-white">{email}</span>. Please
+            <span className="font-semibold text-foreground">{email}</span>. Please
             click the link in the email to confirm your account.
           </p>
 
-          <div className="bg-white/5 rounded-lg p-4 mb-6">
-            <p className="text-sm text-gray-400">
+          <div className="bg-muted rounded-lg p-4 mb-6">
+            <p className="text-sm text-muted-foreground">
               📧 Didn&apos;t receive the email? Check your spam folder or wait a
               few minutes for it to arrive.
             </p>
@@ -67,13 +67,13 @@ function EmailConfirmationSentContent() {
 
           {resendMessage && (
             <div className="bg-green-500/20 border border-green-500/30 rounded-lg p-3 mb-4">
-              <p className="text-green-400 text-sm">{resendMessage}</p>
+              <p className="text-green-600 dark:text-green-400 text-sm">{resendMessage}</p>
             </div>
           )}
 
           {resendError && (
             <div className="bg-red-500/20 border border-red-500/30 rounded-lg p-3 mb-4">
-              <p className="text-red-400 text-sm">{resendError}</p>
+              <p className="text-red-600 dark:text-red-400 text-sm">{resendError}</p>
             </div>
           )}
 
@@ -93,13 +93,13 @@ function EmailConfirmationSentContent() {
 
             <button
               onClick={() => navigate(ROUTES.LOGIN)}
-              className="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+              className="w-full border bg-secondary text-secondary-foreground hover:bg-secondary/80 font-medium py-2 px-4 rounded-lg transition-colors"
             >
               Back to Login
             </button>
           </div>
 
-          <p className="text-xs text-gray-500 mt-6">
+          <p className="text-xs text-muted-foreground mt-6">
             If you continue to have problems, please contact our support team.
           </p>
         </div>
@@ -110,14 +110,14 @@ function EmailConfirmationSentContent() {
 
 function LoadingFallback() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white/10 backdrop-blur-md rounded-2xl p-8 shadow-xl border border-white/20">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-card text-card-foreground rounded-2xl p-8 shadow-xl border">
         <div className="text-center">
           <div className="mb-6">
-            <Mail className="w-16 h-16 text-indigo-400 mx-auto" />
+            <Mail className="w-16 h-16 text-indigo-500 mx-auto" />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-4">Loading...</h1>
-          <p className="text-gray-300">
+          <h1 className="text-2xl font-bold text-foreground mb-4">Loading...</h1>
+          <p className="text-muted-foreground">
             Please wait while we process your request.
           </p>
         </div>

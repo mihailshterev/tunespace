@@ -140,18 +140,30 @@ const SpotifyConnectionStatus = ({
       <CardContent className="space-y-4">
         {spotifyProfileData && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Account:</span>
-              <span className="font-medium">
-                {spotifyProfileData.profile?.spotifyPlan || "Free"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Followers:</span>
-              <span className="font-medium">
-                {spotifyProfileData.profile?.followerCount || 0}
-              </span>
-            </div>
+            {spotifyProfileData.profile?.username && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Account:</span>
+                <span className="font-medium">
+                  {spotifyProfileData.profile.username}
+                </span>
+              </div>
+            )}
+            {spotifyProfileData.profile?.spotifyPlan && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Plan:</span>
+                <span className="font-medium">
+                  {spotifyProfileData.profile.spotifyPlan}
+                </span>
+              </div>
+            )}
+            {spotifyProfileData.profile?.followerCount != null && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Followers:</span>
+                <span className="font-medium">
+                  {spotifyProfileData.profile.followerCount}
+                </span>
+              </div>
+            )}
           </div>
         )}
         {hasSpotifyConnectionError && (

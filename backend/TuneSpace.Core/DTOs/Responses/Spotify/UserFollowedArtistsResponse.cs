@@ -44,7 +44,7 @@ public class ArtistItem
     public string Name { get; set; } = string.Empty;
 
     [JsonPropertyName("popularity")]
-    public int Popularity { get; set; }
+    public int? Popularity { get; set; }
 
     [JsonPropertyName("images")]
     public List<SpotifyImageDTO> Images { get; set; } = [];
@@ -53,5 +53,5 @@ public class ArtistItem
     public List<string> Genres { get; set; } = [];
 
     [JsonPropertyName("followers")]
-    public Followers Followers { get; set; } = new();
+    public Followers? Followers { get; set; }
 }

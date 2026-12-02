@@ -1,6 +1,17 @@
+export type InteractionType =
+  | "like"
+  | "dislike"
+  | "not_interested"
+  | "rating"
+  | "click"
+  | "play"
+  | "follow"
+  | "share"
+  | "save";
+
 export default interface RecommendationFeedback {
   artistName: string;
-  interactionType: "like" | "dislike" | "thumbs_up" | "thumbs_down" | "rating";
+  interactionType: InteractionType;
   rating?: number;
   genres?: string[];
 }

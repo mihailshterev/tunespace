@@ -122,24 +122,29 @@ const BandShowcase = ({ band, spotifyData }: BandShowcaseProps) => {
                   </div>
                 )}
               </div>
-              {spotifyData && (
+              {(spotifyData?.followers?.total != null ||
+                spotifyData?.popularity != null) && (
                 <div className="flex flex-wrap gap-6">
-                  <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
-                    <div className="text-2xl font-bold text-foreground">
-                      {formatFollowers(spotifyData.followers?.total || 0)}
+                  {spotifyData.followers?.total != null && (
+                    <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
+                      <div className="text-2xl font-bold text-foreground">
+                        {formatFollowers(spotifyData.followers.total)}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        Followers
+                      </div>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      Followers
+                  )}
+                  {spotifyData.popularity != null && (
+                    <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
+                      <div className="text-2xl font-bold text-foreground">
+                        {spotifyData.popularity}%
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        Popularity
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
-                    <div className="text-2xl font-bold text-foreground">
-                      {spotifyData.popularity || 0}%
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      Popularity
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
               <div className="flex flex-wrap gap-3">

@@ -277,7 +277,7 @@ const ShareSongModal = ({ isOpen, onClose, song }: ShareSongModalProps) => {
                       value="new"
                       checked={shareMode === "new"}
                       onChange={() => setShareMode("new")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="new-thread-song"
@@ -294,7 +294,7 @@ const ShareSongModal = ({ isOpen, onClose, song }: ShareSongModalProps) => {
                       value="existing"
                       checked={shareMode === "existing"}
                       onChange={() => setShareMode("existing")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="existing-thread-song"

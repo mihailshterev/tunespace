@@ -54,10 +54,13 @@ internal class UserRepository(UserManager<User> userManager) : IUserRepository
     async Task IUserRepository.InsertExternalUserAsync(User user)
     {
         var result = await _userManager.CreateAsync(user);
-        if (result.Succeeded)
+        if (!result.Succeeded)
         {
-            await _userManager.AddToRoleAsync(user, user.Role.ToString());
+            throw new InvalidOperationException(
+                $"Failed to create external user: {string.Join("; ", result.Errors.Select(e => e.Description))}");
         }
+
+        await _userManager.AddToRoleAsync(user, user.Role.ToString());
     }
 
     async Task IUserRepository.UpdateUserAsync(User user)
@@ -182,5 +185,24 @@ internal class UserRepository(UserManager<User> userManager) : IUserRepository
     private static string EscapeLikePattern(string value)
     {
         return value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+    }
+
+    async Task<string?> IUserRepository.GetLastFmUsernameAsync(Guid userId)
+    {
+        return await _userManager.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.LastFmUsername)
+            .FirstOrDefaultAsync();
+    }
+
+    async Task<bool> IUserRepository.SetLastFmUsernameAsync(Guid userId, string? username)
+    {
+        // A direct column update: UserManager.UpdateAsync re-validates the whole user (username, email) and can reject
+        // accounts created under older rules.
+        var updated = await _userManager.Users
+            .Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.LastFmUsername, username));
+
+        return updated > 0;
     }
 }

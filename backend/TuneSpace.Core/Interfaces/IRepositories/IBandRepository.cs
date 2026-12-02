@@ -84,4 +84,30 @@ public interface IBandRepository
     /// <param name="bandIds">The bands to summarise; unknown IDs are omitted from the result.</param>
     /// <returns>Summaries keyed by band ID.</returns>
     Task<Dictionary<Guid, BandSummary>> GetBandSummariesAsync(IReadOnlyCollection<Guid> bandIds);
+
+    /// <summary>
+    /// The most recently registered bands except <paramref name="excludedBandIds"/>, read-only, each with its next
+    /// show up to <paramref name="eventsUntil"/>.
+    /// </summary>
+    Task<List<RegisteredBandInfo>> GetRecommendationCandidatesAsync(IReadOnlyCollection<Guid> excludedBandIds, DateTime eventsUntil, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The given bands, read-only, each with its next show up to <paramref name="eventsUntil"/>. Unknown IDs are omitted.
+    /// </summary>
+    Task<List<RegisteredBandInfo>> GetRecommendationCandidatesByIdsAsync(IReadOnlyCollection<Guid> bandIds, DateTime eventsUntil, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cover images of the given bands that have one, keyed by band ID.
+    /// </summary>
+    Task<Dictionary<Guid, byte[]>> GetCoverImagesAsync(IReadOnlyCollection<Guid> bandIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The band's name and genre and whether <paramref name="userId"/> is a member, or null when the band doesn't exist.
+    /// </summary>
+    Task<BandMembershipInfo?> GetMembershipInfoAsync(Guid bandId, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bands for the vector index, read-only and without cover images: all of them, or only those not indexed yet.
+    /// </summary>
+    Task<List<Band>> GetBandsForIndexingAsync(bool includeIndexed, CancellationToken cancellationToken = default);
 }

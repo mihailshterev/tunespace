@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useMap } from "react-leaflet";
 import type MusicEvent from "@/features/events/types/music-event";
+import { MAP_TILES } from "./map-utils";
 
 export const FlyToLocation: React.FC<{
   lat: number;
@@ -128,27 +129,21 @@ export const LocationFilterControl: React.FC<LocationFilterControlProps> = ({
 };
 
 export const MapStyleControl: React.FC<{
+  value: string;
   setMapStyle: (style: string) => void;
-}> = ({ setMapStyle }) => {
+}> = ({ value, setMapStyle }) => {
   return (
     <div className="map-style-switcher">
       <select
+        value={value}
         onChange={(e) => setMapStyle(e.target.value)}
-        className="text-sm p-1 border rounded"
-        defaultValue="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png"
+        className="text-sm p-1 border rounded bg-background text-foreground"
+        aria-label="Map style"
       >
-        <option value="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png">
-          Standard
-        </option>
-        <option value="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png">
-          Dark
-        </option>
-        <option value="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}">
-          Satellite
-        </option>
-        <option value="https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png">
-          Light
-        </option>
+        <option value={MAP_TILES.standard}>Standard</option>
+        <option value={MAP_TILES.dark}>Dark</option>
+        <option value={MAP_TILES.satellite}>Satellite</option>
+        <option value={MAP_TILES.light}>Light</option>
       </select>
     </div>
   );

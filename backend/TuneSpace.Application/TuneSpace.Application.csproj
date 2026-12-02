@@ -12,8 +12,6 @@
 		<PackageReference Include="Microsoft.IdentityModel.Tokens" />
 		<PackageReference Include="FluentEmail.Core" />
 		<PackageReference Include="FluentEmail.Smtp" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
-    <PackageReference Include="Microsoft.ML.Tokenizers" />
 	</ItemGroup>	<ItemGroup>
 		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
 			<_Parameter1>TuneSpace.Tests</_Parameter1>

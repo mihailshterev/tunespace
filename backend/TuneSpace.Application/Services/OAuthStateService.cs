@@ -15,6 +15,11 @@ internal class OAuthStateService(
     private const string StateKeyPrefix = "oauth_state_";
     private static readonly TimeSpan StateExpiration = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Makes check-and-remove atomic, so the same state can't be accepted by two concurrent callback requests.
+    /// </summary>
+    private static readonly Lock StateLock = new();
+
     string IOAuthStateService.GenerateAndStoreState()
     {
         var state = Helpers.GenerateRandomString(32);
@@ -37,12 +42,15 @@ internal class OAuthStateService(
 
         var cacheKey = $"{StateKeyPrefix}{state}";
 
-        if (_cache.TryGetValue(cacheKey, out _))
+        lock (StateLock)
         {
-            _cache.Remove(cacheKey);
+            if (_cache.TryGetValue(cacheKey, out _))
+            {
+                _cache.Remove(cacheKey);
 
-            _logger.LogDebug("OAuth state validation successful");
-            return true;
+                _logger.LogDebug("OAuth state validation successful");
+                return true;
+            }
         }
 
         _logger.LogWarning("OAuth state validation failed");

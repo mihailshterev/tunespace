@@ -1,4 +1,4 @@
-using System.Text.Json;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
@@ -11,218 +11,149 @@ internal class VectorSearchService(
     IRecommendationContextRepository recommendationContextRepository,
     IEmbeddingService embeddingService) : IVectorSearchService
 {
+    public const string RegisteredBandSource = "TuneSpace";
+
     private readonly IArtistEmbeddingRepository _artistEmbeddingRepository = artistEmbeddingRepository;
     private readonly IRecommendationContextRepository _recommendationContextRepository = recommendationContextRepository;
     private readonly IEmbeddingService _embeddingService = embeddingService;
 
-    async Task<List<BandModel>> IVectorSearchService.RecommendArtistsForUserAsync(string userId, List<string> topArtists, List<string> genres, List<string> recentlyPlayed, string? location, int limit)
+    async Task<List<BandModel>> IVectorSearchService.FindSimilarToProfileAsync(TasteProfile profile, int limit, CancellationToken cancellationToken)
     {
-        var userEmbedding = await _embeddingService.GenerateUserPreferenceEmbeddingAsync(topArtists, genres, recentlyPlayed);
-
-        var context = new RecommendationContext
+        var tasteEmbedding = await _embeddingService.EmbedTasteProfileAsync(profile, cancellationToken);
+        if (tasteEmbedding is null)
         {
-            UserId = Guid.Parse(userId),
-            UserGenres = genres,
-            UserLocation = location,
-            UserTopArtists = topArtists,
-            UserRecentlyPlayed = recentlyPlayed,
-            UserPreferenceEmbedding = userEmbedding
-        };
-
-        await _recommendationContextRepository.CreateOrUpdateAsync(context);
-
-        var recommendedArtists = await _artistEmbeddingRepository.FindSimilarArtistsAsync(userEmbedding, limit * 2);
-
-        if (!string.IsNullOrEmpty(location))
-        {
-            var recommendedArtistsByLocation = recommendedArtists
-                .Where(a => a.Location != null && a.Location.Contains(location, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            recommendedArtists = recommendedArtistsByLocation.Count > 0 ? recommendedArtistsByLocation : recommendedArtists;
+            return [];
         }
 
-        if (genres.Count > 0)
+        await _recommendationContextRepository.CreateOrUpdateAsync(new RecommendationContext
         {
-            recommendedArtists = [.. recommendedArtists.Where(a => a.Genres.Any(g => genres.Contains(g, StringComparer.OrdinalIgnoreCase)))];
-        }
+            UserId = profile.UserId,
+            UserGenres = profile.TopGenres(20),
+            UserLocation = profile.Location.ToString(),
+            UserTopArtists = [.. profile.TopSeeds(20).Select(seed => seed.Name)],
+            UserPreferenceEmbedding = tasteEmbedding,
+            LastUpdated = DateTime.UtcNow
+        });
 
-        return [.. recommendedArtists.Take(limit).Select(ConvertToBandModel)];
+        var nearest = await _artistEmbeddingRepository.FindNearestAsync(tasteEmbedding, _embeddingService.ModelName, limit);
+
+        return [.. nearest.Select(result => ToBandModel(result.Artist, 1.0 - result.Distance))];
     }
 
-    async Task<string> IVectorSearchService.GenerateRecommendationContextAsync(string userId, List<string> topArtists, List<string> genres, string? location)
+    async Task IVectorSearchService.IndexArtistAsync(BandModel artist, string dataSource, CancellationToken cancellationToken)
     {
-        var userEmbedding = await _embeddingService.GenerateUserPreferenceEmbeddingAsync(topArtists, genres, []);
-
-        var contextArtists = await _artistEmbeddingRepository.FindSimilarArtistsAsync(userEmbedding, 10);
-
-        var similarUsers = await _recommendationContextRepository.GetSimilarUsersAsync(userEmbedding, 5);
-
-        var contextData = new
-        {
-            UserPreferences = new
-            {
-                TopArtists = topArtists.Take(5),
-                Genres = genres.Take(5),
-                Location = location
-            },
-            SimilarArtists = contextArtists.Take(5).Select(a => new
-            {
-                a.ArtistName,
-                a.Genres,
-                a.Location,
-                Description = a.Description?.Length > 200 ? a.Description[..200] + "..." : a.Description
-            }),
-            RecommendationInsights = GenerateInsights(contextArtists, location)
-        };
-
-        return JsonSerializer.Serialize(contextData, new JsonSerializerOptions { WriteIndented = true });
-    }
-
-    async Task IVectorSearchService.IndexBandcampArtistAsync(BandcampArtistModel artist)
-    {
-        if (await _artistEmbeddingRepository.ExistsAsync(artist.Name))
+        if (string.IsNullOrWhiteSpace(artist.Name) || await _artistEmbeddingRepository.GetByArtistNameAsync(artist.Name) is not null)
         {
             return;
         }
 
-        var embedding = await _embeddingService.GenerateArtistEmbeddingAsync(
-            artist.Name,
-            artist.Genres,
-            artist.Location,
-            artist.Description
-        );
+        // Embedded later in batches by the background indexer (see EmbedMissingAsync), to keep requests fast.
+        var genres = MusicTextNormalizer.NormalizeGenres(artist.Genres);
 
-        var artistEmbedding = new ArtistEmbedding
+        await _artistEmbeddingRepository.CreateAsync(new ArtistEmbedding
         {
             ArtistName = artist.Name,
-            BandcampUrl = artist.BandcampUrl,
-            Genres = artist.Genres,
-            Location = artist.Location,
+            BandcampUrl = artist.ExternalUrls.GetValueOrDefault("bandcamp"),
+            Genres = genres,
+            Location = string.IsNullOrWhiteSpace(artist.Location) ? null : artist.Location,
             Description = artist.Description,
-            Tags = string.Join(", ", artist.Tags),
-            Embedding = embedding,
-            Followers = artist.Followers,
-            ImageUrl = artist.ImageUrl,
-            SimilarArtists = JsonSerializer.Serialize(artist.SimilarArtists),
-            DataSource = "Bandcamp",
-            SourceMetadata = JsonSerializer.Serialize(new
-            {
-                Albums = artist.Albums.Take(3).Select(a => new { a.Title, a.ReleaseDate }),
-                LastScraped = DateTime.UtcNow
-            })
-        };
-
-        await _artistEmbeddingRepository.CreateAsync(artistEmbedding);
+            Followers = artist.Listeners > 0 ? artist.Listeners : null,
+            ImageUrl = string.IsNullOrWhiteSpace(artist.ImageUrl) ? null : artist.ImageUrl,
+            DataSource = dataSource
+        });
     }
 
-    async Task IVectorSearchService.IndexBandcampArtistsBulkAsync(List<BandcampArtistModel> artists)
+    async Task IVectorSearchService.IndexRegisteredBandAsync(Band band, CancellationToken cancellationToken)
     {
-        var artistEmbeddings = new List<ArtistEmbedding>();
+        var genres = MusicTextNormalizer.NormalizeGenres(band.Genre.Split(','));
+        var location = ParsedLocation.FromParts(band.City, band.Country).ToString();
+        var embedding = await _embeddingService.EmbedArtistAsync(
+            new ArtistDocument(band.Name, genres, location, band.Description), cancellationToken);
 
-        foreach (var artist in artists)
+        // Artist names are unique in the index, so a registered band takes over an external artist with its name.
+        var existing = await _artistEmbeddingRepository.GetByBandIdAsync(band.Id)
+            ?? await _artistEmbeddingRepository.GetByArtistNameAsync(band.Name);
+        if (existing is null)
         {
-            if (await _artistEmbeddingRepository.ExistsAsync(artist.Name))
+            await _artistEmbeddingRepository.CreateAsync(new ArtistEmbedding
             {
-                continue;
-            }
-
-            var embedding = await _embeddingService.GenerateArtistEmbeddingAsync(
-                artist.Name,
-                artist.Genres,
-                artist.Location,
-                artist.Description
-            );
-
-            var artistEmbedding = new ArtistEmbedding
-            {
-                ArtistName = artist.Name,
-                BandcampUrl = artist.BandcampUrl,
-                Genres = artist.Genres,
-                Location = artist.Location,
-                Description = artist.Description,
-                Tags = string.Join(", ", artist.Tags),
+                ArtistName = band.Name,
+                BandId = band.Id,
+                Genres = genres,
+                Location = location,
+                Description = band.Description,
                 Embedding = embedding,
-                Followers = artist.Followers,
-                ImageUrl = artist.ImageUrl,
-                SimilarArtists = JsonSerializer.Serialize(artist.SimilarArtists),
-                DataSource = "Bandcamp",
-                SourceMetadata = JsonSerializer.Serialize(new
-                {
-                    Albums = artist.Albums.Take(3).Select(a => new { a.Title, a.ReleaseDate }),
-                    LastScraped = DateTime.UtcNow
-                })
-            };
-
-            artistEmbeddings.Add(artistEmbedding);
+                EmbeddingModel = embedding is null ? null : _embeddingService.ModelName,
+                DataSource = RegisteredBandSource
+            });
+            return;
         }
 
-        if (artistEmbeddings.Count > 0)
+        existing.ArtistName = band.Name;
+        existing.BandId = band.Id;
+        existing.DataSource = RegisteredBandSource;
+        existing.Genres = genres;
+        existing.Location = location;
+        existing.Description = band.Description;
+        existing.Embedding = embedding;
+        existing.EmbeddingModel = embedding is null ? null : _embeddingService.ModelName;
+        existing.UpdatedAt = DateTime.UtcNow;
+        await _artistEmbeddingRepository.SaveChangesAsync();
+    }
+
+    async Task<int> IVectorSearchService.EmbedMissingAsync(int batchSize, CancellationToken cancellationToken)
+    {
+        var artists = await _artistEmbeddingRepository.GetWithoutEmbeddingAsync(_embeddingService.ModelName, batchSize);
+        if (artists.Count == 0)
         {
-            await _artistEmbeddingRepository.CreateBulkAsync(artistEmbeddings);
+            return 0;
         }
+
+        var embeddings = await _embeddingService.EmbedArtistsAsync(
+            [.. artists.Select(a => new ArtistDocument(a.ArtistName, a.Genres, a.Location, a.Description))], cancellationToken);
+
+        var embedded = 0;
+        for (var i = 0; i < artists.Count; i++)
+        {
+            if (embeddings[i] is { } embedding)
+            {
+                artists[i].Embedding = embedding;
+                artists[i].EmbeddingModel = _embeddingService.ModelName;
+                artists[i].UpdatedAt = DateTime.UtcNow;
+                embedded++;
+            }
+        }
+
+        if (embedded > 0)
+        {
+            await _artistEmbeddingRepository.SaveChangesAsync();
+        }
+
+        return embedded;
     }
 
-    async Task<bool> IVectorSearchService.IsArtistIndexedAsync(string artistName)
+    private static BandModel ToBandModel(ArtistEmbedding artist, double similarity)
     {
-        return await _artistEmbeddingRepository.ExistsAsync(artistName);
-    }
+        var isRegistered = artist.BandId.HasValue;
+        var externalUrls = new Dictionary<string, string>();
+        if (!string.IsNullOrEmpty(artist.BandcampUrl))
+        {
+            externalUrls["bandcamp"] = artist.BandcampUrl;
+        }
 
-    async Task<int> IVectorSearchService.GetIndexedArtistCountAsync()
-    {
-        return await _artistEmbeddingRepository.GetCountAsync();
-    }
-
-    private BandModel ConvertToBandModel(ArtistEmbedding artistEmbedding)
-    {
         return new BandModel
         {
-            Name = artistEmbedding.ArtistName,
-            Genres = artistEmbedding.Genres,
-            Location = artistEmbedding.Location ?? "",
-            Description = artistEmbedding.Description ?? "",
-            ImageUrl = artistEmbedding.ImageUrl ?? "",
-            ExternalUrls = !string.IsNullOrEmpty(artistEmbedding.BandcampUrl)
-                ? new Dictionary<string, string> { { "bandcamp", artistEmbedding.BandcampUrl } }
-                : [],
-            Followers = artistEmbedding.Followers ?? 0,
-            Popularity = (float)(artistEmbedding.Popularity ?? 0),
-            DataSource = artistEmbedding.DataSource
+            Id = artist.BandId?.ToString(),
+            Name = artist.ArtistName,
+            Genres = [.. artist.Genres],
+            Location = artist.Location ?? string.Empty,
+            Description = artist.Description,
+            ImageUrl = artist.ImageUrl ?? string.Empty,
+            ExternalUrls = externalUrls,
+            ExternalUrl = artist.BandcampUrl ?? string.Empty,
+            Listeners = isRegistered ? 0 : artist.Followers ?? 0,
+            IsRegistered = isRegistered,
+            VectorSimilarity = Math.Clamp(similarity, 0, 1)
         };
-    }
-
-    private static List<string> GenerateInsights(List<ArtistEmbedding> similarArtists, string? location)
-    {
-        var insights = new List<string>();
-
-        var commonGenres = similarArtists
-            .SelectMany(a => a.Genres)
-            .GroupBy(g => g, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(g => g.Count())
-            .Take(3)
-            .Select(g => g.Key)
-            .ToList();
-
-        if (commonGenres.Count > 0)
-        {
-            insights.Add($"Popular genres in similar artists: {string.Join(", ", commonGenres)}");
-        }
-
-        if (!string.IsNullOrEmpty(location))
-        {
-            var localArtists = similarArtists.Where(a => a.Location?.Contains(location, StringComparison.OrdinalIgnoreCase) == true).Count();
-            if (localArtists > 0)
-            {
-                insights.Add($"Found {localArtists} similar artists from {location}");
-            }
-        }
-
-        var bandcampCount = similarArtists.Count(a => a.DataSource == "Bandcamp");
-        if (bandcampCount > 0)
-        {
-            insights.Add($"{bandcampCount} recommendations sourced from Bandcamp's underground scene");
-        }
-
-        return insights;
     }
 }

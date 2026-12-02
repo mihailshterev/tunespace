@@ -104,7 +104,7 @@ const EventShareCard = ({ content }: EventShareCardProps) => {
         <div className="flex items-start gap-4">
           <div className="flex-shrink-0">
             <div className="w-16 h-16 bg-gradient-to-br from-primary to-primary/80 rounded-lg flex items-center justify-center shadow-lg">
-              <CalendarDays className="h-8 w-8 text-white" />
+              <CalendarDays className="h-8 w-8 text-primary-foreground" />
             </div>
           </div>
 
@@ -174,7 +174,7 @@ const EventShareCard = ({ content }: EventShareCardProps) => {
               {eventData.ticketUrl && (
                 <Button
                   size="sm"
-                  className="bg-primary hover:bg-primary/90 text-white"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
                   onClick={() => window.open(eventData.ticketUrl, "_blank")}
                 >
                   <Ticket className="h-4 w-4 mr-2" />

@@ -311,7 +311,7 @@ export function PrivacyView() {
               </CardContent>
             </Card>
 
-            <Card className="mb-8 border-slate-200/50">
+            <Card className="mb-8">
               <CardHeader>
                 <CardTitle>Changes to This Policy</CardTitle>
               </CardHeader>

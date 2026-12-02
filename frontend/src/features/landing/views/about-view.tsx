@@ -82,7 +82,7 @@ export function AboutView() {
               asChild
               size="lg"
               variant="outline"
-              className="text-lg px-8 py-3 border-purple-300 text-purple-600 hover:bg-purple-50"
+              className="text-lg px-8 py-3 border-purple-300 text-purple-600 hover:bg-purple-50 dark:border-purple-500/50 dark:text-purple-300 dark:hover:bg-purple-500/10"
             >
               <Link to="/signup&role=artist">
                 <Badge className="h-5 w-5 mr-2" />

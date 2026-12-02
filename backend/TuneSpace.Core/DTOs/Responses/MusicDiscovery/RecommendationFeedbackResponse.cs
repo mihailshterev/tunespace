@@ -5,11 +5,3 @@ public record RecommendationFeedbackResponse(
     bool Success,
     DateTime ProcessedAt
 );
-
-public record BatchRecommendationFeedbackResponse(
-    string Message,
-    bool Success,
-    int ProcessedCount,
-    int FailedCount,
-    DateTime ProcessedAt
-);

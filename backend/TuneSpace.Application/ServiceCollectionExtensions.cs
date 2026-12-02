@@ -42,6 +42,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddHostedService<RefreshTokenCleanupService>();
         services.AddHostedService<AdaptiveLearningBackgroundService>();
+        services.AddHostedService<EmbeddingIndexBackgroundService>();
 
         return services;
     }
@@ -49,16 +50,16 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddRecommendationServices(this IServiceCollection services)
     {
         services.AddScoped<IMusicDiscoveryService, MusicDiscoveryService>();
+        services.AddScoped<ITasteProfileService, TasteProfileService>();
+        services.AddScoped<IRecommendationCandidateService, RecommendationCandidateService>();
         services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();
-        services.AddScoped<IArtistDiscoveryService, ArtistDiscoveryService>();
-        services.AddScoped<IRecommendationScoringService, RecommendationScoringService>();
-        services.AddSingleton<IEmbeddingService, EmbeddingService>();
+        services.AddSingleton<IRecommendationScoringService, RecommendationScoringService>();
+        services.AddScoped<IEmbeddingService, EmbeddingService>();
         services.AddScoped<IVectorSearchService, VectorSearchService>();
         services.AddScoped<IAIRecommendationService, AIRecommendationService>();
         services.AddScoped<ICollaborativeFilteringService, CollaborativeFilteringService>();
         services.AddScoped<IAdaptiveLearningService, AdaptiveLearningService>();
-        services.AddScoped<IAdaptiveRecommendationScoringService, AdaptiveRecommendationScoringService>();
-        services.AddScoped<IEnhancedAIPromptService, EnhancedAIPromptService>();
+        services.AddScoped<IBandAudienceService, BandAudienceService>();
 
         return services;
     }

@@ -35,4 +35,9 @@ internal class UnitOfWork(TuneSpaceDbContext context) : IUnitOfWork
             }
         });
     }
+
+    async Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 }

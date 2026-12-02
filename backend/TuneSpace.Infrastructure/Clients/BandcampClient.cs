@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.DTOs.Responses.Bandcamp;
 using TuneSpace.Core.Interfaces.IClients;
 using TuneSpace.Core.Models;
@@ -15,262 +16,107 @@ internal class BandcampClient(
     private readonly ILogger<BandcampClient> _logger = logger;
 
     private const string ApiUrl = "https://bandcamp.com/api/discover/1/discover_web";
+    private const string ImageUrlBase = "https://f4.bcbits.com/img/";
 
-    private static readonly Dictionary<string, int> LocationMappings = new(StringComparer.OrdinalIgnoreCase)
+    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverArtistsAsync(string? genre, string? countryCode, string sortBy, int limit)
     {
-        { "Bulgaria", 732800 },
-        { "United States", 6252001 },
-        { "United Kingdom", 2635167 },
-        { "Germany", 2921044 },
-        { "France", 3017382 },
-        { "Canada", 6251999 },
-        { "Australia", 2077456 },
-        { "Japan", 1861060 }
-    };
+        var tag = string.IsNullOrWhiteSpace(genre) ? null : ToTagNormName(genre);
 
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverArtistsByGenreAsync(string genre, int limit)
-    {
-        try
+        // Bandcamp intersects multiple tags, so the request carries at most one.
+        var requestBody = new
         {
-            var normalizedGenre = NormalizeGenre(genre);
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = new[] { normalizedGenre },
-                geoname_id = 0,
-                slice = "new",
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
+            category_id = 0,
+            tag_norm_names = tag is null ? Array.Empty<string>() : [tag],
+            geoname_id = CountryCatalog.GetGeoNameId(countryCode),
+            slice = sortBy,
+            time_facet_id = (int?)null,
+            cursor = "*",
+            size = limit,
+            include_result_types = new[] { "a", "s" }
+        };
 
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
+        var response = await CallDiscoverApi(requestBody);
+        if (response is null)
         {
-            _logger.LogError("Error discovering artists by genre");
             return [];
         }
-    }
 
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverArtistsByLocationAsync(string location, int limit)
-    {
-        try
+        // Items carry no tags, so the genre that was searched for is the best one available.
+        var genres = MusicTextNormalizer.NormalizeGenres(genre is null ? [] : [genre]);
+
+        var artists = response.Results
+            .Select(item => ToArtistModel(item, genres))
+            .Where(artist => !string.IsNullOrWhiteSpace(artist.Name))
+            .DistinctBy(artist => artist.BandcampUrl.Length > 0 ? artist.BandcampUrl : artist.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (artists.Count == 0 && response.Results.Count > 0)
         {
-            var geonameId = LocationMappings.TryGetValue(location, out var id) ? id : 0;
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = Array.Empty<string>(),
-                geoname_id = geonameId,
-                slice = "new",
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error discovering artists by location");
-            return [];
-        }
-    }
-
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverArtistsByGenresAsync(List<string> genres, string sortBy, int limit)
-    {
-        try
-        {
-            var normalizedGenres = genres.Select(NormalizeGenre).ToArray();
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = normalizedGenres,
-                geoname_id = 0,
-                slice = sortBy,
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError($"Error discovering artists by genres");
-            return [];
-        }
-    }
-
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverRandomArtistsByGenreAsync(string genre, int limit)
-    {
-        try
-        {
-            var normalizedGenre = NormalizeGenre(genre);
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = new[] { normalizedGenre },
-                geoname_id = 0,
-                slice = "rand",
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error discovering random artists by genre");
-            return [];
-        }
-    }
-
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverRandomArtistsByGenresAsync(List<string> genres, int limit)
-    {
-        try
-        {
-            var normalizedGenres = genres.Select(NormalizeGenre).ToArray();
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = normalizedGenres,
-                geoname_id = 0,
-                slice = "rand",
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error discovering random artists by genres");
-            return [];
-        }
-    }
-
-    async Task<List<BandcampArtistModel>> IBandcampClient.DiscoverArtistsByGenresAndLocationAsync(List<string> genres, string location, string sortBy, int limit)
-    {
-        try
-        {
-            var geonameId = LocationMappings.TryGetValue(location, out var id) ? id : 0;
-            var normalizedGenres = genres.Select(NormalizeGenre).ToArray();
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = normalizedGenres,
-                geoname_id = geonameId,
-                slice = sortBy,
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error discovering artists by genres and location");
-            return [];
-        }
-    }
-
-    async Task<List<BandcampArtistModel>> IBandcampClient.GetRecentReleasesAsync(int limit)
-    {
-        try
-        {
-            var requestBody = new
-            {
-                category_id = 0,
-                tag_norm_names = Array.Empty<string>(),
-                geoname_id = 0,
-                slice = "new",
-                time_facet_id = (int?)null,
-                cursor = "*",
-                size = limit,
-                include_result_types = new[] { "a", "s" }
-            };
-
-            return await CallDiscoverApi(requestBody);
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error fetching recent releases");
-            return [];
-        }
-    }
-
-    private async Task<List<BandcampArtistModel>> CallDiscoverApi(object requestBody)
-    {
-        var artists = new List<BandcampArtistModel>();
-
-        try
-        {
-            var json = JsonSerializer.Serialize(requestBody);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            var response = await _httpClient.PostAsync(ApiUrl, content);
-            response.EnsureSuccessStatusCode();
-
-            var responseContent = await response.Content.ReadAsStringAsync();
-            var discoverResponse = JsonSerializer.Deserialize<BandcampDiscoverResponse>(responseContent);
-
-            if (discoverResponse?.Results != null)
-            {
-                foreach (var item in discoverResponse.Results)
-                {
-                    var artist = ConvertToArtistModel(item);
-                    if (!string.IsNullOrEmpty(artist.Name))
-                    {
-                        artists.Add(artist);
-                    }
-                }
-            }
-        }
-        catch (Exception)
-        {
-            _logger.LogError("Error calling Bandcamp Discover API");
+            _logger.LogWarning("Bandcamp returned {Count} discover results but none had a band name; the response format may have changed", response.Results.Count);
         }
 
         return artists;
     }
 
-    private static BandcampArtistModel ConvertToArtistModel(BandcampDiscoverItem item)
+    private async Task<BandcampDiscoverResponse?> CallDiscoverApi(object requestBody)
     {
-        var artist = new BandcampArtistModel
+        try
         {
-            Name = item.BandName,
-            Location = item.BandLocation,
-            Description = null,
-            BandcampUrl = item.BandUrl,
-            Genres = [],
-            Tags = item.ItemTags?.Select(t => t.Name).ToList() ?? [],
-        };
+            using var content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
+            using var response = await _httpClient.PostAsync(ApiUrl, content);
+            response.EnsureSuccessStatusCode();
 
-        if (item.ItemImageId.HasValue)
-        {
-            artist.ImageUrl = $"https://f4.bcbits.com/img/a{item.ItemImageId}_10.jpg";
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            return await JsonSerializer.DeserializeAsync<BandcampDiscoverResponse>(stream);
         }
-        else if (item.BandLatestArtId.HasValue)
+        catch (Exception ex)
         {
-            artist.ImageUrl = $"https://f4.bcbits.com/img/a{item.BandLatestArtId}_10.jpg";
+            // Never throw: callers combine Bandcamp with other sources and one failure shouldn't drop them all.
+            _logger.LogWarning(ex, "Error calling the Bandcamp discover API");
+            return null;
         }
-
-        return artist;
     }
 
-    private static string NormalizeGenre(string genre)
+    internal static BandcampArtistModel ToArtistModel(BandcampDiscoverItem item, List<string> genres)
     {
-        return genre.ToLowerInvariant().Replace(" ", "-");
+        return new BandcampArtistModel
+        {
+            Name = item.BandName?.Trim() ?? string.Empty,
+            Location = string.IsNullOrWhiteSpace(item.BandLocation) ? null : item.BandLocation,
+            BandcampUrl = StripQuery(item.BandUrl),
+            Genres = [.. genres],
+            Tags = [.. genres],
+            ImageUrl = ImageUrl(item.PrimaryImage) ?? ImageUrl(item.BandImage)
+        };
+    }
+
+    private static string? ImageUrl(BandcampImage? image)
+    {
+        if (image is null || image.ImageId <= 0)
+        {
+            return null;
+        }
+
+        // Release artwork ids take an "a" prefix, band photos don't. Size 10 is 1200px.
+        return $"{ImageUrlBase}{(image.IsArt ? "a" : string.Empty)}{image.ImageId}_10.jpg";
+    }
+
+    /// <summary>
+    /// Removes tracking parameters such as <c>?from=discover_page</c>.
+    /// </summary>
+    private static string StripQuery(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return string.Empty;
+        }
+
+        var queryStart = url.IndexOf('?', StringComparison.Ordinal);
+        return queryStart < 0 ? url : url[..queryStart];
+    }
+
+    private static string ToTagNormName(string genre)
+    {
+        return genre.Trim().ToLowerInvariant().Replace(' ', '-');
     }
 }

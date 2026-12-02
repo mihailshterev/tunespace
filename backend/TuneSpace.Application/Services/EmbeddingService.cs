@@ -1,224 +1,116 @@
-using System.Data;
-using Microsoft.ML.OnnxRuntime;
-using Microsoft.ML.OnnxRuntime.Tensors;
-using Microsoft.ML.Tokenizers;
 using Pgvector;
+using TuneSpace.Core.Interfaces.IClients;
 using TuneSpace.Core.Interfaces.IServices;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Application.Services;
 
-//TODO: Use actual ONNX model and tokenizer for embeddings and refactor
-internal class EmbeddingService : IEmbeddingService, IDisposable
+/// <summary>
+/// Embeds text through Ollama. EmbeddingGemma 2 expects task prompts: documents as "title: {title} | text: {content}"
+/// and search queries as "task: search result | query: {content}".
+/// </summary>
+internal class EmbeddingService(IOllamaClient ollamaClient) : IEmbeddingService
 {
-    private readonly InferenceSession? _session;
-    private readonly Tokenizer? _tokenizer;
-    private bool _disposed = false;
+    private readonly IOllamaClient _ollamaClient = ollamaClient;
 
-    public EmbeddingService()
+    string IEmbeddingService.ModelName => _ollamaClient.EmbeddingModel;
+
+    async Task<Vector?> IEmbeddingService.EmbedArtistAsync(ArtistDocument artist, CancellationToken cancellationToken)
     {
-        try
-        {
-            var modelPath = GetModelPath();
-            if (File.Exists(modelPath) && new FileInfo(modelPath).Length > 10)
-            {
-                _session = new InferenceSession(modelPath);
-            }
-            _tokenizer = GetTokenizer();
-        }
-        catch
-        {
-
-        }
+        var vectors = await ((IEmbeddingService)this).EmbedArtistsAsync([artist], cancellationToken);
+        return vectors.Count > 0 ? vectors[0] : null;
     }
 
-    async Task<Vector> IEmbeddingService.GenerateEmbeddingAsync(string text)
+    async Task<IReadOnlyList<Vector?>> IEmbeddingService.EmbedArtistsAsync(IReadOnlyList<ArtistDocument> artists, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (artists.Count == 0)
         {
-            return new Vector(new float[384]);
+            return [];
         }
 
-        var embeddings = await ((IEmbeddingService)this).GenerateBatchEmbeddingsAsync([text]);
-        return embeddings.FirstOrDefault() ?? new Vector(new float[384]);
+        var embeddings = await _ollamaClient.EmbedAsync([.. artists.Select(BuildArtistDocument)], cancellationToken);
+
+        return embeddings is null
+            ? [.. artists.Select(_ => (Vector?)null)]
+            : [.. embeddings.Select(ToVector)];
     }
 
-    async Task<List<Vector>> IEmbeddingService.GenerateBatchEmbeddingsAsync(List<string> texts)
+    async Task<Vector?> IEmbeddingService.EmbedTasteProfileAsync(TasteProfile profile, CancellationToken cancellationToken)
     {
-        var results = new List<Vector>();
-
-        if (_session == null || _tokenizer == null)
+        if (profile.IsEmpty)
         {
-            await Task.Delay(1);
-            return [.. texts.Select(GenerateSimpleEmbedding)];
+            return null;
         }
 
-        try
+        var parts = new List<string>();
+
+        var seeds = profile.TopSeeds(15).Select(seed => seed.Name).ToList();
+        if (seeds.Count > 0)
         {
-            foreach (var text in texts)
-            {
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    results.Add(new Vector(new float[384]));
-                    continue;
-                }
-
-                var tokens = SimpleTokenize(text);
-                var inputIds = tokens.Take(512).ToArray();
-
-                var paddedIds = new long[512];
-                for (int i = 0; i < inputIds.Length; i++)
-                {
-                    paddedIds[i] = inputIds[i];
-                }
-
-                var attentionMask = paddedIds.Select(id => id != 0 ? 1L : 0L).ToArray();
-
-                var inputTensor = new DenseTensor<long>(paddedIds, [1, 512]);
-                var attentionTensor = new DenseTensor<long>(attentionMask, [1, 512]);
-
-                var inputs = new List<NamedOnnxValue>
-                {
-                    NamedOnnxValue.CreateFromTensor("input_ids", inputTensor),
-                    NamedOnnxValue.CreateFromTensor("attention_mask", attentionTensor)
-                };
-
-                using var outputs = _session.Run(inputs);
-                var rawEmbedding = outputs[0].AsTensor<float>().ToArray();
-
-                var pooled = new float[384];
-                for (int i = 0; i < Math.Min(384, rawEmbedding.Length); i++)
-                {
-                    pooled[i] = rawEmbedding[i];
-                }
-
-                var norm = Math.Sqrt(pooled.Sum(x => x * x));
-                if (norm > 0)
-                {
-                    for (int i = 0; i < pooled.Length; i++)
-                    {
-                        pooled[i] /= (float)norm;
-                    }
-                }
-
-                results.Add(new Vector(pooled));
-            }
-        }
-        catch
-        {
-            while (results.Count < texts.Count)
-            {
-                results.Add(new Vector(new float[384]));
-            }
+            parts.Add($"artists like {string.Join(", ", seeds)}");
         }
 
-        return results;
+        var genres = profile.TopGenres(10);
+        if (genres.Count > 0)
+        {
+            parts.Add($"genres: {string.Join(", ", genres)}");
+        }
+
+        if (!profile.Location.IsEmpty)
+        {
+            parts.Add($"from {profile.Location}");
+        }
+
+        var embeddings = await _ollamaClient.EmbedAsync([$"task: search result | query: {string.Join("; ", parts)}"], cancellationToken);
+        return embeddings is { Count: > 0 } ? ToVector(embeddings[0]) : null;
     }
 
-    async Task<Vector> IEmbeddingService.GenerateArtistEmbeddingAsync(string artistName, List<string> genres, string? location, string? description)
+    double IEmbeddingService.CalculateSimilarity(Vector embedding1, Vector embedding2)
     {
-        var parts = new List<string> { artistName };
-        if (genres.Count != 0) parts.Add($"Genres: {string.Join(", ", genres)}");
-        if (!string.IsNullOrEmpty(location)) parts.Add($"Location: {location}");
-        if (!string.IsNullOrEmpty(description)) parts.Add($"Description: {description}");
+        var a = embedding1.Memory.Span;
+        var b = embedding2.Memory.Span;
 
-        return await ((IEmbeddingService)this).GenerateEmbeddingAsync(string.Join(". ", parts));
+        if (a.Length != b.Length || a.Length == 0)
+        {
+            return 0;
+        }
+
+        double dot = 0, magnitudeA = 0, magnitudeB = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            dot += a[i] * b[i];
+            magnitudeA += a[i] * a[i];
+            magnitudeB += b[i] * b[i];
+        }
+
+        return magnitudeA == 0 || magnitudeB == 0 ? 0 : dot / (Math.Sqrt(magnitudeA) * Math.Sqrt(magnitudeB));
     }
 
-    async Task<Vector> IEmbeddingService.GenerateUserPreferenceEmbeddingAsync(List<string> topArtists, List<string> genres, List<string> recentlyPlayed)
+    private static string BuildArtistDocument(ArtistDocument artist)
     {
         var parts = new List<string>();
-        if (topArtists.Count != 0) parts.Add($"Favorite artists: {string.Join(", ", topArtists.Take(10))}");
-        if (genres.Count != 0) parts.Add($"Preferred genres: {string.Join(", ", genres.Take(10))}");
-        if (recentlyPlayed.Count != 0) parts.Add($"Recently played: {string.Join(", ", recentlyPlayed.Take(10))}");
 
-        return await ((IEmbeddingService)this).GenerateEmbeddingAsync(string.Join(". ", parts));
-    }
-
-    double IEmbeddingService.CalculateSimilarity(Vector v1, Vector v2)
-    {
-        var a = v1.Memory.ToArray();
-        var b = v2.Memory.ToArray();
-
-        if (a.Length != b.Length) return 0;
-
-        var dot = a.Zip(b, (x, y) => x * y).Sum();
-        var magA = Math.Sqrt(a.Sum(x => x * x));
-        var magB = Math.Sqrt(b.Sum(x => x * x));
-
-        return (magA == 0 || magB == 0) ? 0 : dot / (magA * magB);
-    }
-
-    async Task<bool> IEmbeddingService.IsServiceAvailableAsync()
-    {
-        try
+        if (artist.Genres.Count > 0)
         {
-            var test = await ((IEmbeddingService)this).GenerateEmbeddingAsync("test");
-            return test.Memory.Length > 0;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static string GetModelPath()
-    {
-        var baseDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MlModels");
-        return Path.Combine(baseDir, "sentence-transformer.onnx");
-    }
-
-    private static Tokenizer? GetTokenizer()
-    {
-        try
-        {
-            return null;
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine($"Failed to load tokenizer: {e.Message}");
-            return null;
-        }
-    }
-
-    private static Vector GenerateSimpleEmbedding(string text)
-    {
-        var embedding = new float[384];
-        if (string.IsNullOrWhiteSpace(text)) return new Vector(embedding);
-
-        var rand = new Random(text.GetHashCode());
-        for (int i = 0; i < embedding.Length; i++)
-        {
-            embedding[i] = (float)(rand.NextDouble() * 2 - 1);
+            parts.Add($"Genres: {string.Join(", ", artist.Genres.Take(10))}");
         }
 
-        var norm = Math.Sqrt(embedding.Sum(x => x * x));
-        if (norm > 0)
+        if (!string.IsNullOrWhiteSpace(artist.Location))
         {
-            for (int i = 0; i < embedding.Length; i++)
-            {
-                embedding[i] /= (float)norm;
-            }
+            parts.Add($"From: {artist.Location}");
         }
 
-        return new Vector(embedding);
-    }
-
-    private static long[] SimpleTokenize(string text)
-    {
-        var tokens = text.ToLowerInvariant()
-            .Split([' ', '.', ',', '!', '?', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(w => (long)(Math.Abs(w.GetHashCode()) % 30000 + 1000))
-            .ToArray();
-
-        return tokens;
-    }
-
-    public void Dispose()
-    {
-        if (!_disposed)
+        if (!string.IsNullOrWhiteSpace(artist.Description))
         {
-            _session?.Dispose();
-            _disposed = true;
+            var description = artist.Description.Length > 600 ? artist.Description[..600] : artist.Description;
+            parts.Add(description);
         }
+
+        return $"title: {artist.Name} | text: {(parts.Count > 0 ? string.Join(". ", parts) : artist.Name)}";
+    }
+
+    private static Vector? ToVector(float[] values)
+    {
+        return values.Length == 0 ? null : new Vector(values);
     }
 }

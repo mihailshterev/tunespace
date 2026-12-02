@@ -12,6 +12,9 @@ public class Band
     public string? SpotifyId { get; set; }
     public string? YouTubeEmbedId { get; set; }
 
+    /// <summary>When the band joined TuneSpace.</summary>
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
     public ICollection<User> Members { get; set; } = [];
     public ICollection<MusicEvent> Events { get; set; } = [];
     public ICollection<Merchandise> Merchandise { get; set; } = [];

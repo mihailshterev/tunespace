@@ -5,7 +5,7 @@ namespace TuneSpace.Core.DTOs.Responses.Spotify;
 public class SpotifyArtistDTO
 {
     [JsonPropertyName("followers")]
-    public Followers Followers { get; set; } = new();
+    public Followers? Followers { get; set; }
 
     [JsonPropertyName("genres")]
     public List<string> Genres { get; set; } = [];
@@ -23,7 +23,7 @@ public class SpotifyArtistDTO
     public string Name { get; set; } = string.Empty;
 
     [JsonPropertyName("popularity")]
-    public int Popularity { get; set; }
+    public int? Popularity { get; set; }
 
     [JsonPropertyName("external_urls")]
     public SpotifyExternalUrls ExternalUrls { get; set; } = new();
