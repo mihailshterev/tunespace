@@ -3,8 +3,8 @@ using Pgvector;
 using Pgvector.EntityFrameworkCore;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IRepositories;
-using TuneSpace.Infrastructure.Data;
 using TuneSpace.Core.Models;
+using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Infrastructure.Repositories;
 
