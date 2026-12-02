@@ -53,9 +53,12 @@ internal class RecommendationScoringService : IRecommendationScoringService
         }
 
         var genreSets = new Dictionary<BandModel, HashSet<string>>(ReferenceEqualityComparer.Instance);
+        // Highest similarity of each remaining candidate to anything selected so far, updated after every pick.
+        var redundancy = new Dictionary<BandModel, double>(ReferenceEqualityComparer.Instance);
         foreach (var candidate in pool)
         {
             genreSets[candidate] = MusicTextNormalizer.NormalizeGenres(candidate.Genres).ToHashSet();
+            redundancy[candidate] = 0;
         }
 
         // Only registered bands that are reasonably relevant count towards the quota.
@@ -85,10 +88,7 @@ internal class RecommendationScoringService : IRecommendationScoringService
 
             foreach (var candidate in eligible)
             {
-                var redundancy = selected.Count == 0
-                    ? 0
-                    : selected.Max(chosen => Similarity(candidate, chosen, genreSets[candidate], genreSets[chosen]));
-                var value = (lambda * candidate.RelevanceScore) - ((1 - lambda) * redundancy);
+                var value = (lambda * candidate.RelevanceScore) - ((1 - lambda) * redundancy[candidate]);
 
                 if (value > bestValue)
                 {
@@ -104,6 +104,15 @@ internal class RecommendationScoringService : IRecommendationScoringService
             if (best.IsRegistered)
             {
                 selectedRegistered++;
+            }
+
+            foreach (var candidate in pool)
+            {
+                var similarity = Similarity(candidate, best, genreSets[candidate], genreSets[best]);
+                if (similarity > redundancy[candidate])
+                {
+                    redundancy[candidate] = similarity;
+                }
             }
         }
 
@@ -226,8 +235,10 @@ internal class RecommendationScoringService : IRecommendationScoringService
     /// </summary>
     internal static double Similarity(BandModel a, BandModel b, HashSet<string> genresA, HashSet<string> genresB)
     {
-        var union = genresA.Union(genresB).Count();
-        var jaccard = union == 0 ? 0 : (double)genresA.Intersect(genresB).Count() / union;
+        var (smaller, larger) = genresA.Count <= genresB.Count ? (genresA, genresB) : (genresB, genresA);
+        var intersection = smaller.Count(larger.Contains);
+        var union = genresA.Count + genresB.Count - intersection;
+        var jaccard = union == 0 ? 0 : (double)intersection / union;
 
         var sameSeed = a.SimilarToArtistName is not null
             && string.Equals(a.SimilarToArtistName, b.SimilarToArtistName, StringComparison.OrdinalIgnoreCase);

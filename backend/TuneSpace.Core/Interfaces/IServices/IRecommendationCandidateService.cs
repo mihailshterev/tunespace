@@ -19,6 +19,9 @@ public interface IRecommendationCandidateService
     /// <summary>Lesser-known artists in the user's genres, from deeper Last.fm tag pages and Bandcamp's new releases.</summary>
     Task<List<BandModel>> GetUndergroundAsync(TasteProfile profile, CancellationToken cancellationToken = default);
 
-    /// <summary>Loads cover images for the registered bands among <paramref name="bands"/>.</summary>
-    Task LoadCoverImagesAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Cover images of the registered bands among <paramref name="bands"/>, keyed by band ID. The bands themselves
+    /// aren't changed, so cached results don't hold on to the images.
+    /// </summary>
+    Task<Dictionary<string, byte[]>> LoadCoverImagesAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken = default);
 }

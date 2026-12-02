@@ -33,7 +33,11 @@ public sealed record RecommendationResult(
     IReadOnlyCollection<string> ProfileSources,
     double Adventurousness,
     string Location,
-    bool UsedAI);
+    bool UsedAI)
+{
+    /// <summary>Cover images of the registered bands, keyed by band ID. Loaded per request, never cached.</summary>
+    public IReadOnlyDictionary<string, byte[]> CoverImages { get; init; } = new Dictionary<string, byte[]>();
+}
 
 /// <summary>
 /// One user interaction with a recommendation.

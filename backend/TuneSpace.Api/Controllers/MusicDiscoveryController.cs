@@ -208,7 +208,7 @@ public class MusicDiscoveryController(
                 band.Location,
                 band.Listeners,
                 band.ImageUrl,
-                band.CoverImage,
+                band.Id is not null && result.CoverImages.TryGetValue(band.Id, out var cover) ? cover : band.CoverImage,
                 band.ExternalUrl,
                 band.ExternalUrls,
                 band.IsRegistered,

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Infrastructure.Data;
@@ -13,8 +14,9 @@ internal class ArtistEmbeddingRepository(TuneSpaceDbContext context) : IArtistEm
 
     async Task<ArtistEmbedding?> IArtistEmbeddingRepository.GetByArtistNameAsync(string artistName)
     {
+        var pattern = LikePattern.Escape(artistName);
         return await _context.ArtistEmbeddings
-            .FirstOrDefaultAsync(a => EF.Functions.ILike(a.ArtistName, artistName));
+            .FirstOrDefaultAsync(a => EF.Functions.ILike(a.ArtistName, pattern, LikePattern.EscapeCharacter));
     }
 
     async Task<ArtistEmbedding?> IArtistEmbeddingRepository.GetByBandIdAsync(Guid bandId)

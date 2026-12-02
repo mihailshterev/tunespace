@@ -11,8 +11,8 @@ internal class BandAudienceService(TuneSpaceDbContext dbContext) : IBandAudience
 {
     private readonly TuneSpaceDbContext _dbContext = dbContext;
 
-    /// <summary>Locations shared by fewer listeners than this are left out so no one can be singled out.</summary>
-    private const int MinGroupSize = 2;
+    /// <summary>Genres and locations shared by fewer listeners than this are left out so no one can be singled out.</summary>
+    private const int MinGroupSize = 3;
     private const int MaxProfilesScanned = 5000;
 
     async Task<AudienceInsights?> IBandAudienceService.GetInsightsAsync(Guid bandId, Guid userId, bool isAdmin, CancellationToken cancellationToken)
@@ -40,6 +40,7 @@ internal class BandAudienceService(TuneSpaceDbContext dbContext) : IBandAudience
             .AsNoTracking()
             .Where(f => followerIds.Contains(f.UserId) && f.BandId != bandId)
             .GroupBy(f => f.Band.Name)
+            .Where(g => g.Count() >= MinGroupSize)
             .Select(g => new NamedCount(g.Key, g.Count()))
             .OrderByDescending(x => x.Count)
             .Take(5)
@@ -67,6 +68,7 @@ internal class BandAudienceService(TuneSpaceDbContext dbContext) : IBandAudience
             .SelectMany(p => MusicTextNormalizer.NormalizeGenres(p.UserGenres))
             .GroupBy(genre => genre)
             .Select(g => new NamedCount(g.Key, g.Count()))
+            .Where(x => x.Count >= MinGroupSize)
             .OrderByDescending(x => x.Count)
             .Take(8)
             .ToList();
@@ -89,9 +91,11 @@ internal class BandAudienceService(TuneSpaceDbContext dbContext) : IBandAudience
 
         var since = DateTime.UtcNow.AddDays(-30);
         var bandIdText = bandId.ToString();
+        var bandNamePattern = LikePattern.Escape(band.Name);
         var reactions = await _dbContext.RecommendationFeedbacks
             .AsNoTracking()
-            .Where(f => f.RecommendedAt > since && (f.BandId == bandIdText || EF.Functions.ILike(f.BandName, band.Name)))
+            .Where(f => f.RecommendedAt > since
+                && (f.BandId == bandIdText || EF.Functions.ILike(f.BandName, bandNamePattern, LikePattern.EscapeCharacter)))
             .GroupBy(_ => 1)
             .Select(g => new
             {

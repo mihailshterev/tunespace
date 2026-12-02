@@ -11,7 +11,7 @@ public record UserPreferencesRequest(
     string? Location,
     List<string>? PreferredArtists = null,
     int? MaxRecommendations = 30,
-    [property: Range(0.0, 1.0)]
+    [Range(0.0, 1.0)]
     double? Adventurousness = null,
     bool IncludeKnownArtists = false,
     bool UseLocation = true

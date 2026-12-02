@@ -146,12 +146,16 @@ internal class RecommendationCandidateService(
         }
 
         var genres = profile.TopGenres(5);
+        var countryCode = profile.Location.CountryCode;
         var musicBrainzTask = _musicBrainzClient.GetActiveArtistsByLocationAsync(profile.Location, genres, 25);
 
-        var bandcampTasks = genres.Take(3)
-            .Select(genre => _bandcampClient.DiscoverArtistsAsync(genre, profile.Location.CountryCode, "new", 10))
-            .Append(_bandcampClient.DiscoverArtistsAsync(null, profile.Location.CountryCode, "top", 10))
-            .ToList();
+        // Without a known country Bandcamp would return worldwide results, which aren't local.
+        List<Task<List<BandcampArtistModel>>> bandcampTasks = countryCode is null
+            ? []
+            : genres.Take(3)
+                .Select(genre => _bandcampClient.DiscoverArtistsAsync(genre, countryCode, "new", 10))
+                .Append(_bandcampClient.DiscoverArtistsAsync(null, countryCode, "top", 10))
+                .ToList();
 
         var results = new List<BandModel>();
 
@@ -164,13 +168,9 @@ internal class RecommendationCandidateService(
             _logger.LogWarning(ex, "MusicBrainz local scene lookup failed");
         }
 
-        // Without a known country Bandcamp would return worldwide results, which aren't local.
-        if (profile.Location.CountryCode is not null)
+        foreach (var artists in await Task.WhenAll(bandcampTasks))
         {
-            foreach (var artists in await Task.WhenAll(bandcampTasks))
-            {
-                results.AddRange(artists.Select(artist => FromBandcamp(artist, isNewRelease: true)));
-            }
+            results.AddRange(artists.Select(artist => FromBandcamp(artist, isNewRelease: true)));
         }
 
         foreach (var band in results)
@@ -234,7 +234,7 @@ internal class RecommendationCandidateService(
         return results;
     }
 
-    async Task IRecommendationCandidateService.LoadCoverImagesAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken)
+    async Task<Dictionary<string, byte[]>> IRecommendationCandidateService.LoadCoverImagesAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken)
     {
         var ids = bands
             .Where(band => band.IsRegistered && Guid.TryParse(band.Id, out _))
@@ -243,22 +243,14 @@ internal class RecommendationCandidateService(
 
         if (ids.Count == 0)
         {
-            return;
+            return [];
         }
 
-        var covers = await _dbContext.Bands
+        return await _dbContext.Bands
             .AsNoTracking()
             .Where(band => ids.Contains(band.Id) && band.CoverImage != null)
             .Select(band => new { band.Id, band.CoverImage })
             .ToDictionaryAsync(band => band.Id.ToString(), band => band.CoverImage!, cancellationToken);
-
-        foreach (var band in bands)
-        {
-            if (band.Id is not null && covers.TryGetValue(band.Id, out var cover))
-            {
-                band.CoverImage = cover;
-            }
-        }
     }
 
     private static BandModel FromBandcamp(BandcampArtistModel artist, bool isNewRelease)

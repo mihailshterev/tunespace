@@ -1128,6 +1128,14 @@ namespace TuneSpace.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TuneSpace.Core.Entities.ArtistEmbedding", b =>
+                {
+                    b.HasOne("TuneSpace.Core.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("TuneSpace.Core.Entities.BandChat", b =>
                 {
                     b.HasOne("TuneSpace.Core.Entities.Band", "Band")

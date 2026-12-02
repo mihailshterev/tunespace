@@ -67,8 +67,12 @@ public class TuneSpaceDbContext(DbContextOptions<TuneSpaceDbContext> options) : 
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.ArtistName).IsUnique();
             entity.HasIndex(e => e.SpotifyId);
-            entity.HasIndex(e => e.BandId);
             entity.HasIndex(e => e.DataSource);
+            // A deleted band takes its embedding with it, so vector search can't return a band that no longer exists.
+            entity.HasOne<Band>()
+                .WithMany()
+                .HasForeignKey(e => e.BandId)
+                .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.Genres)
                 .HasConversion(
                     v => string.Join(',', v),

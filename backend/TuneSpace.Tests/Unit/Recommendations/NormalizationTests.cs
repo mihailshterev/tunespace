@@ -20,6 +20,16 @@ public class NormalizationTests
         Assert.Equal(countryCode, location.CountryCode);
     }
 
+    [Theory]
+    [InlineData("Sunn O)))", "Sunn O)))")]
+    [InlineData("100%", "100\\%")]
+    [InlineData("a_b", "a\\_b")]
+    [InlineData("back\\slash", "back\\\\slash")]
+    public void LikePattern_ShouldEscapeWildcards(string input, string expected)
+    {
+        Assert.Equal(expected, LikePattern.Escape(input));
+    }
+
     [Fact]
     public void ParsedLocation_ShouldMatchSameCityAcrossFormats()
     {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pgvector;
@@ -15,34 +15,6 @@ namespace TuneSpace.Infrastructure.Migrations
         {
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:PostgresExtension:vector", ",,");
-
-            migrationBuilder.CreateTable(
-                name: "ArtistEmbeddings",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ArtistName = table.Column<string>(type: "text", nullable: false),
-                    SpotifyId = table.Column<string>(type: "text", nullable: true),
-                    BandcampUrl = table.Column<string>(type: "text", nullable: true),
-                    Genres = table.Column<string>(type: "text", nullable: false),
-                    Location = table.Column<string>(type: "text", nullable: true),
-                    Description = table.Column<string>(type: "text", nullable: true),
-                    Tags = table.Column<string>(type: "text", nullable: true),
-                    Embedding = table.Column<Vector>(type: "vector(384)", nullable: true),
-                    Followers = table.Column<int>(type: "integer", nullable: true),
-                    Popularity = table.Column<decimal>(type: "numeric", nullable: true),
-                    LastActive = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    ImageUrl = table.Column<string>(type: "text", nullable: true),
-                    SimilarArtists = table.Column<string>(type: "text", nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    DataSource = table.Column<string>(type: "text", nullable: false),
-                    SourceMetadata = table.Column<string>(type: "text", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ArtistEmbeddings", x => x.Id);
-                });
 
             migrationBuilder.CreateTable(
                 name: "AspNetRoles",
@@ -70,7 +42,8 @@ namespace TuneSpace.Infrastructure.Migrations
                     Country = table.Column<string>(type: "text", nullable: true),
                     City = table.Column<string>(type: "text", nullable: true),
                     SpotifyId = table.Column<string>(type: "text", nullable: true),
-                    YouTubeEmbedId = table.Column<string>(type: "text", nullable: true)
+                    YouTubeEmbedId = table.Column<string>(type: "text", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -116,6 +89,42 @@ namespace TuneSpace.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "ArtistEmbeddings",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ArtistName = table.Column<string>(type: "text", nullable: false),
+                    SpotifyId = table.Column<string>(type: "text", nullable: true),
+                    BandId = table.Column<Guid>(type: "uuid", nullable: true),
+                    BandcampUrl = table.Column<string>(type: "text", nullable: true),
+                    Genres = table.Column<string>(type: "text", nullable: false),
+                    Location = table.Column<string>(type: "text", nullable: true),
+                    Description = table.Column<string>(type: "text", nullable: true),
+                    Tags = table.Column<string>(type: "text", nullable: true),
+                    Embedding = table.Column<Vector>(type: "vector(768)", nullable: true),
+                    EmbeddingModel = table.Column<string>(type: "text", nullable: true),
+                    Followers = table.Column<int>(type: "integer", nullable: true),
+                    Popularity = table.Column<decimal>(type: "numeric", nullable: true),
+                    LastActive = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    ImageUrl = table.Column<string>(type: "text", nullable: true),
+                    SimilarArtists = table.Column<string>(type: "text", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    DataSource = table.Column<string>(type: "text", nullable: false),
+                    SourceMetadata = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ArtistEmbeddings", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ArtistEmbeddings_Bands_BandId",
+                        column: x => x.BandId,
+                        principalTable: "Bands",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "AspNetUsers",
                 columns: table => new
                 {
@@ -126,6 +135,7 @@ namespace TuneSpace.Infrastructure.Migrations
                     ExternalProvider = table.Column<string>(type: "text", nullable: true),
                     ExternalLoginLinkedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     LastActiveDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    LastFmUsername = table.Column<string>(type: "text", nullable: true),
                     BandId = table.Column<Guid>(type: "uuid", nullable: true),
                     UserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -345,6 +355,39 @@ namespace TuneSpace.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "BandInvitations",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    BandId = table.Column<Guid>(type: "uuid", nullable: false),
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    InvitedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BandInvitations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_BandInvitations_AspNetUsers_InvitedById",
+                        column: x => x.InvitedById,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "FK_BandInvitations_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_BandInvitations_Bands_BandId",
+                        column: x => x.BandId,
+                        principalTable: "Bands",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Chats",
                 columns: table => new
                 {
@@ -376,13 +419,9 @@ namespace TuneSpace.Infrastructure.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    GenreMatchWeight = table.Column<double>(type: "double precision", nullable: false),
-                    LocationMatchWeight = table.Column<double>(type: "double precision", nullable: false),
-                    ListenerScoreWeight = table.Column<double>(type: "double precision", nullable: false),
-                    SimilarArtistWeight = table.Column<double>(type: "double precision", nullable: false),
-                    UndergroundBandWeight = table.Column<double>(type: "double precision", nullable: false),
-                    NewReleaseWeight = table.Column<double>(type: "double precision", nullable: false),
-                    RegisteredBandWeight = table.Column<double>(type: "double precision", nullable: false),
+                    FactorWeights = table.Column<string>(type: "text", nullable: false),
+                    Adventurousness = table.Column<double>(type: "double precision", nullable: false),
+                    AdventurousnessSetByUser = table.Column<bool>(type: "boolean", nullable: false),
                     ExplorationFactor = table.Column<double>(type: "double precision", nullable: false),
                     DiversityFactor = table.Column<double>(type: "double precision", nullable: false),
                     LearningRate = table.Column<double>(type: "double precision", nullable: false),
@@ -524,7 +563,7 @@ namespace TuneSpace.Infrastructure.Migrations
                     UserLocation = table.Column<string>(type: "text", nullable: true),
                     UserTopArtists = table.Column<string>(type: "text", nullable: false),
                     UserRecentlyPlayed = table.Column<string>(type: "text", nullable: false),
-                    UserPreferenceEmbedding = table.Column<Vector>(type: "vector(384)", nullable: true),
+                    UserPreferenceEmbedding = table.Column<Vector>(type: "vector(768)", nullable: true),
                     RetrievedContext = table.Column<string>(type: "text", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     LastUpdated = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -561,6 +600,7 @@ namespace TuneSpace.Infrastructure.Migrations
                     SavedForLater = table.Column<bool>(type: "boolean", nullable: false),
                     TimeSpentListening = table.Column<TimeSpan>(type: "interval", nullable: true),
                     ScoringFactors = table.Column<string>(type: "text", nullable: false),
+                    Source = table.Column<string>(type: "text", nullable: true),
                     CalculatedSuccess = table.Column<double>(type: "double precision", nullable: false),
                     LastUpdated = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
@@ -732,6 +772,11 @@ namespace TuneSpace.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_ArtistEmbeddings_BandId",
+                table: "ArtistEmbeddings",
+                column: "BandId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ArtistEmbeddings_DataSource",
                 table: "ArtistEmbeddings",
                 column: "DataSource");
@@ -801,6 +846,22 @@ namespace TuneSpace.Infrastructure.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_BandFollows_UserId",
                 table: "BandFollows",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BandInvitations_BandId_UserId",
+                table: "BandInvitations",
+                columns: new[] { "BandId", "UserId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BandInvitations_InvitedById",
+                table: "BandInvitations",
+                column: "InvitedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BandInvitations_UserId",
+                table: "BandInvitations",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
@@ -965,6 +1026,9 @@ namespace TuneSpace.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "BandFollows");
+
+            migrationBuilder.DropTable(
+                name: "BandInvitations");
 
             migrationBuilder.DropTable(
                 name: "BandMessages");

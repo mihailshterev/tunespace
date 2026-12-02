@@ -73,9 +73,11 @@ internal class AdaptiveLearningService(
         var now = DateTime.UtcNow;
         var since = now - ImpressionMatchWindow;
         var bandName = interaction.ArtistName.Trim();
+        var bandNamePattern = LikePattern.Escape(bandName);
 
         var impression = await _dbContext.RecommendationFeedbacks
-            .Where(f => f.UserId == userId && f.RecommendedAt > since && EF.Functions.ILike(f.BandName, bandName))
+            .Where(f => f.UserId == userId && f.RecommendedAt > since
+                && EF.Functions.ILike(f.BandName, bandNamePattern, LikePattern.EscapeCharacter))
             .OrderByDescending(f => f.RecommendedAt)
             .FirstOrDefaultAsync();
 

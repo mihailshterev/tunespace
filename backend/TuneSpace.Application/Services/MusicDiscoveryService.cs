@@ -40,7 +40,7 @@ internal class MusicDiscoveryService(
         var cacheKey = BuildCacheKey(userId, !string.IsNullOrEmpty(spotifyAccessToken), request);
         if (_cache.TryGetValue(cacheKey, out RecommendationResult? cached) && cached is not null)
         {
-            return cached;
+            return await WithCoverImagesAsync(cached, cancellationToken);
         }
 
         if (request.Adventurousness is { } chosenAdventurousness)
@@ -77,13 +77,20 @@ internal class MusicDiscoveryService(
         var selected = _scoringService.SelectDiverse(candidates, count, diversity, MusicDiscoveryConstants.MinRegisteredBandShare);
 
         AddFinalReasons(selected, profile);
-        await _candidateService.LoadCoverImagesAsync(selected, cancellationToken);
         await _adaptiveLearningService.RecordImpressionsAsync(userId, selected);
         await IndexExternalArtistsAsync(selected, cancellationToken);
 
         var result = new RecommendationResult(selected, profile.Sources, profile.Adventurousness, profile.Location.ToString(), usedAI);
         _cache.Set(cacheKey, result, MusicDiscoveryConstants.ResultCacheDuration);
-        return result;
+        return await WithCoverImagesAsync(result, cancellationToken);
+    }
+
+    /// <summary>
+    /// Cover images can be large, so they're loaded per request instead of being kept in the cached result.
+    /// </summary>
+    private async Task<RecommendationResult> WithCoverImagesAsync(RecommendationResult result, CancellationToken cancellationToken)
+    {
+        return result with { CoverImages = await _candidateService.LoadCoverImagesAsync(result.Recommendations, cancellationToken) };
     }
 
     async Task IMusicDiscoveryService.TrackInteractionsAsync(Guid userId, IReadOnlyList<RecommendationInteraction> interactions)
