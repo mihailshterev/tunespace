@@ -208,6 +208,9 @@ public static class ServiceCollectionExtensions
         {
             var endpoint = provider.GetRequiredService<IOptions<OllamaOptions>>().Value.Endpoint;
             client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
+
+            // Generation has its own, shorter timeout (OllamaOptions.GenerateTimeoutSeconds); this is a backstop.
+            client.Timeout = TimeSpan.FromMinutes(3);
         });
 
         services.AddHttpClient<ILastFmClient, LastFmClient>(client =>

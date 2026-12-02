@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IServices;
+using TuneSpace.Core.Models;
 using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
@@ -10,201 +12,177 @@ internal class AdaptiveLearningService(
     TuneSpaceDbContext dbContext,
     ILogger<AdaptiveLearningService> logger) : IAdaptiveLearningService
 {
-    //TODO: Add repository
     private readonly TuneSpaceDbContext _dbContext = dbContext;
     private readonly ILogger<AdaptiveLearningService> _logger = logger;
 
-    async Task<DynamicScoringWeights> IAdaptiveLearningService.GetUserScoringWeightsAsync(string userId)
+    private const double LearningRate = 0.05;
+    private const double AdventurousnessRate = 0.03;
+    private static readonly TimeSpan ImpressionMatchWindow = TimeSpan.FromDays(30);
+    private static readonly TimeSpan ImpressionRetention = TimeSpan.FromDays(90);
+
+    async Task<DynamicScoringWeights> IAdaptiveLearningService.GetUserScoringWeightsAsync(Guid userId)
     {
-        var userGuid = Guid.Parse(userId);
-        var weights = await _dbContext.DynamicScoringWeights
-            .FirstOrDefaultAsync(w => w.UserId == userGuid);
-
-        if (weights is null)
-        {
-            weights = new DynamicScoringWeights { UserId = userGuid };
-            _dbContext.DynamicScoringWeights.Add(weights);
-            await _dbContext.SaveChangesAsync();
-            _logger.LogInformation("Created initial scoring weights");
-        }
-
-        return weights;
+        return await GetOrCreateWeightsAsync(userId);
     }
 
-    async Task IAdaptiveLearningService.UpdateScoringWeightsAsync(string userId, RecommendationFeedback feedback)
+    async Task IAdaptiveLearningService.SetAdventurousnessAsync(Guid userId, double adventurousness)
     {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-        var success = ((IAdaptiveLearningService)this).CalculateRecommendationSuccess(feedback);
-
-        weights.RecommendationCount++;
-        if (success > 0.5)
-        {
-            weights.PositiveFeedbackCount++;
-        }
-
-        weights.SuccessRate = (double)weights.PositiveFeedbackCount / weights.RecommendationCount;
-
-        var learningRate = weights.LearningRate * Math.Max(0.1, weights.SuccessRate);
-        var error = success - 0.7;
-
-        foreach (var factor in feedback.ScoringFactors)
-        {
-            var weightAdjustment = learningRate * error * factor.Value;
-
-            switch (factor.Key.ToLower())
-            {
-                case "genre":
-                    weights.GenreMatchWeight = Math.Max(0.05, Math.Min(1.0,
-                        weights.GenreMatchWeight + weightAdjustment));
-                    break;
-                case "location":
-                    weights.LocationMatchWeight = Math.Max(0.05, Math.Min(1.0,
-                        weights.LocationMatchWeight + weightAdjustment));
-                    break;
-                case "artist":
-                    weights.SimilarArtistWeight = Math.Max(0.05, Math.Min(1.0,
-                        weights.SimilarArtistWeight + weightAdjustment));
-                    break;
-                case "underground":
-                    weights.UndergroundBandWeight = Math.Max(0.05, Math.Min(1.0,
-                        weights.UndergroundBandWeight + weightAdjustment));
-                    break;
-            }
-        }
-
-        if (weights.RecommendationCount % 10 == 0)
-        {
-            await ((IAdaptiveLearningService)this).UpdateExplorationFactorAsync(userId, weights.SuccessRate > 0.6);
-            await UpdateDiversityFactorAsync(userId, weights.SuccessRate);
-        }
-
-        weights.LastAdaptation = DateTime.UtcNow;
+        var weights = await GetOrCreateWeightsAsync(userId);
+        weights.Adventurousness = Math.Clamp(adventurousness, 0, 1);
+        weights.AdventurousnessSetByUser = true;
         weights.LastUpdated = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+    }
+
+    async Task IAdaptiveLearningService.RecordImpressionsAsync(Guid userId, IReadOnlyList<BandModel> recommendations)
+    {
+        var now = DateTime.UtcNow;
+
+        _dbContext.RecommendationFeedbacks.AddRange(recommendations.Select(band => new RecommendationFeedback
+        {
+            UserId = userId,
+            BandId = band.Id ?? string.Empty,
+            BandName = band.Name,
+            RecommendedGenres = [.. band.Genres.Take(10)],
+            InitialScore = band.RelevanceScore,
+            ScoringFactors = band.ScoringFactors,
+            Source = string.Join(",", band.Sources),
+            RecommendedAt = now,
+            LastUpdated = now
+        }));
 
         await _dbContext.SaveChangesAsync();
     }
 
-    async Task<List<GenreEvolution>> IAdaptiveLearningService.GetUserGenreEvolutionAsync(string userId)
+    async Task<Dictionary<string, DateTime>> IAdaptiveLearningService.GetRecentlyRecommendedAsync(Guid userId, TimeSpan period)
     {
-        var userGuid = Guid.Parse(userId);
-        return await _dbContext.GenreEvolutions
-            .Where(ge => ge.UserId == userGuid)
-            .OrderBy(ge => ge.Genre)
+        var since = DateTime.UtcNow - period;
+        var shown = await _dbContext.RecommendationFeedbacks
+            .AsNoTracking()
+            .Where(f => f.UserId == userId && f.RecommendedAt > since)
+            .Select(f => new { f.BandName, f.RecommendedAt })
             .ToListAsync();
+
+        return shown
+            .GroupBy(f => MusicTextNormalizer.NormalizeArtistName(f.BandName))
+            .ToDictionary(g => g.Key, g => g.Max(f => f.RecommendedAt), StringComparer.Ordinal);
     }
 
-    async Task IAdaptiveLearningService.UpdateGenrePreferencesAsync(string userId, List<string> genres, FeedbackType feedbackType)
+    async Task IAdaptiveLearningService.ProcessInteractionAsync(Guid userId, RecommendationInteraction interaction)
     {
-        var feedbackValue = feedbackType switch
+        var now = DateTime.UtcNow;
+        var since = now - ImpressionMatchWindow;
+        var bandName = interaction.ArtistName.Trim();
+
+        var impression = await _dbContext.RecommendationFeedbacks
+            .Where(f => f.UserId == userId && f.RecommendedAt > since && EF.Functions.ILike(f.BandName, bandName))
+            .OrderByDescending(f => f.RecommendedAt)
+            .FirstOrDefaultAsync();
+
+        if (impression is null)
         {
-            FeedbackType.Positive => 1.0,
-            FeedbackType.Negative => -0.5,
-            FeedbackType.Mixed => 0.2,
-            _ => 0.0
-        };
-
-        var currentTime = DateTime.UtcNow;
-
-        foreach (var genre in genres)
-        {
-            var userGuid = Guid.Parse(userId);
-            var evolution = await _dbContext.GenreEvolutions
-                .FirstOrDefaultAsync(ge => ge.UserId == userGuid && ge.Genre == genre);
-
-            if (evolution is null)
+            // Implicit signals (e.g. following a band found elsewhere) only count for something that was recommended.
+            if (!IsExplicitInteraction(interaction.InteractionType))
             {
-                evolution = new GenreEvolution
-                {
-                    UserId = userGuid,
-                    Genre = genre,
-                    CurrentPreference = feedbackValue,
-                    FirstEncountered = currentTime
-                };
-                _dbContext.GenreEvolutions.Add(evolution);
+                return;
             }
-            else
+
+            impression = new RecommendationFeedback
             {
-                evolution.PreviousPreference = evolution.CurrentPreference;
-                var timeDiff = (currentTime - evolution.LastUpdated).TotalDays;
-                if (timeDiff > 0)
+                UserId = userId,
+                BandName = bandName,
+                RecommendedGenres = [.. interaction.Genres.Take(10)],
+                RecommendedAt = now
+            };
+            _dbContext.RecommendationFeedbacks.Add(impression);
+        }
+
+        var isFirstFeedback = impression.FeedbackAt is null;
+        var previousSuccess = impression.CalculatedSuccess;
+        var isExplicit = ApplyInteraction(impression, interaction);
+
+        impression.FeedbackAt = now;
+        impression.LastUpdated = now;
+        impression.CalculatedSuccess = CalculateSuccess(impression);
+
+        if (impression.RecommendedGenres.Count == 0 && interaction.Genres.Count > 0)
+        {
+            impression.RecommendedGenres = [.. interaction.Genres.Take(10)];
+        }
+
+        // Explicit reactions are judged against a neutral 0.5; implicit signals only add what they changed.
+        var error = isExplicit ? impression.CalculatedSuccess - 0.5 : impression.CalculatedSuccess - previousSuccess;
+
+        var weights = await GetOrCreateWeightsAsync(userId);
+        UpdateWeights(weights, impression.ScoringFactors, error, isFirstFeedback, impression.CalculatedSuccess);
+
+        if (isExplicit && impression.FeedbackType is FeedbackType.Positive or FeedbackType.Negative)
+        {
+            await UpdateGenrePreferencesAsync(userId, impression.RecommendedGenres, impression.FeedbackType, now);
+        }
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    async Task IAdaptiveLearningService.TriggerPeriodicAdaptationAsync(Guid userId)
+    {
+        var weights = await GetOrCreateWeightsAsync(userId);
+        var now = DateTime.UtcNow;
+
+        var staleBefore = now - ImpressionRetention;
+        await _dbContext.RecommendationFeedbacks
+            .Where(f => f.UserId == userId && f.FeedbackAt == null && f.RecommendedAt < staleBefore)
+            .ExecuteDeleteAsync();
+
+        if ((now - weights.LastAdaptation).TotalDays < 7)
+        {
+            return;
+        }
+
+        var since = now.AddDays(-30);
+        var feedback = await _dbContext.RecommendationFeedbacks
+            .AsNoTracking()
+            .Where(f => f.UserId == userId && f.FeedbackAt != null && f.RecommendedAt > since)
+            .Select(f => new { f.ScoringFactors, f.CalculatedSuccess })
+            .ToListAsync();
+
+        if (feedback.Count >= 10)
+        {
+            var meanSuccess = feedback.Average(f => f.CalculatedSuccess);
+
+            foreach (var factor in RecommendationFactors.DefaultWeights.Keys)
+            {
+                double weightedError = 0, exposure = 0;
+                foreach (var item in feedback)
                 {
-                    evolution.PreferenceVelocity = (feedbackValue - evolution.CurrentPreference) / timeDiff;
+                    if (item.ScoringFactors.TryGetValue(factor, out var value))
+                    {
+                        weightedError += value * (item.CalculatedSuccess - meanSuccess);
+                        exposure += value;
+                    }
                 }
 
-                var alpha = 0.3;
-                evolution.CurrentPreference = alpha * feedbackValue + (1 - alpha) * evolution.CurrentPreference;
-                evolution.PreferenceChange = evolution.CurrentPreference - evolution.PreviousPreference;
+                if (exposure >= 1)
+                {
+                    var current = RecommendationFactors.GetWeight(weights.FactorWeights, factor);
+                    weights.FactorWeights[factor] = Math.Clamp(
+                        current * (1 + (weightedError / exposure)), RecommendationFactors.MinWeight, RecommendationFactors.MaxWeight);
+                }
             }
 
-            var month = currentTime.Month;
-            var dayOfWeek = currentTime.DayOfWeek;
-
-            if (!evolution.MonthlyPreferences.ContainsKey(month))
-            {
-                evolution.MonthlyPreferences[month] = feedbackValue;
-            }
-            else
-            {
-                evolution.MonthlyPreferences[month] = 0.7 * evolution.MonthlyPreferences[month] + 0.3 * feedbackValue;
-            }
-
-            if (!evolution.WeeklyPreferences.ContainsKey(dayOfWeek))
-            {
-                evolution.WeeklyPreferences[dayOfWeek] = feedbackValue;
-            }
-            else
-            {
-                evolution.WeeklyPreferences[dayOfWeek] = 0.7 * evolution.WeeklyPreferences[dayOfWeek] + 0.3 * feedbackValue;
-            }
-
-            evolution.LifecycleStage = await ((IAdaptiveLearningService)this).DetermineGenreLifecycleStageAsync(userId, genre);
-
-            evolution.EncounterCount++;
-            evolution.LastUpdated = currentTime;
+            // FactorWeights is stored as JSON; reassigning marks it as changed.
+            weights.FactorWeights = new Dictionary<string, double>(weights.FactorWeights);
         }
 
+        weights.LastAdaptation = now;
+        weights.LastUpdated = now;
         await _dbContext.SaveChangesAsync();
+        _logger.LogInformation("Completed periodic adaptation for a user with {FeedbackCount} feedback items", feedback.Count);
     }
 
-    async Task<Dictionary<string, double>> IAdaptiveLearningService.PredictFutureGenrePreferencesAsync(string userId, int daysAhead)
+    internal static double CalculateSuccess(RecommendationFeedback feedback)
     {
-        var evolutions = await ((IAdaptiveLearningService)this).GetUserGenreEvolutionAsync(userId);
-        var predictions = new Dictionary<string, double>();
-
-        foreach (var evolution in evolutions)
-        {
-            var predictedPreference = evolution.CurrentPreference + (evolution.PreferenceVelocity * daysAhead);
-
-            var futureDate = DateTime.UtcNow.AddDays(daysAhead);
-            var seasonalFactor = GetSeasonalFactor(evolution, futureDate);
-
-            predictedPreference *= seasonalFactor;
-            predictions[evolution.Genre] = Math.Max(0, Math.Min(1, predictedPreference));
-        }
-
-        return predictions;
-    }
-
-    async Task IAdaptiveLearningService.ProcessRecommendationFeedbackAsync(RecommendationFeedback feedback)
-    {
-        feedback.CalculatedSuccess = ((IAdaptiveLearningService)this).CalculateRecommendationSuccess(feedback);
-        feedback.LastUpdated = DateTime.UtcNow;
-
-        _dbContext.RecommendationFeedbacks.Add(feedback);
-
-        await ((IAdaptiveLearningService)this).UpdateScoringWeightsAsync(feedback.UserId.ToString(), feedback);
-
-        if (feedback.RecommendedGenres.Count != 0)
-        {
-            await ((IAdaptiveLearningService)this).UpdateGenrePreferencesAsync(feedback.UserId.ToString(), feedback.RecommendedGenres, feedback.FeedbackType);
-        }
-
-        await _dbContext.SaveChangesAsync();
-    }
-
-    double IAdaptiveLearningService.CalculateRecommendationSuccess(RecommendationFeedback feedback)
-    {
-        double success = 0.0;
+        double success = 0;
 
         if (feedback.ExplicitRating > 0)
         {
@@ -217,265 +195,146 @@ internal class AdaptiveLearningService(
         if (feedback.SharedRecommendation) success += 0.25;
         if (feedback.SavedForLater) success += 0.2;
 
-        if (feedback.TimeSpentListening.HasValue)
-        {
-            var minutes = feedback.TimeSpentListening.Value.TotalMinutes;
-            if (minutes > 30) success += 0.3;
-            else if (minutes > 10) success += 0.2;
-            else if (minutes > 2) success += 0.1;
-        }
-
         success += feedback.FeedbackType switch
         {
-            FeedbackType.Positive => 0.2,
-            FeedbackType.Negative => -0.3,
-            FeedbackType.Mixed => 0.05,
+            FeedbackType.Positive => 0.6,
+            FeedbackType.Negative => -1.0,
             _ => 0.0
         };
 
-        return Math.Max(0, Math.Min(1, success));
+        return Math.Clamp(success, 0, 1);
     }
 
-    async Task IAdaptiveLearningService.TriggerPeriodicAdaptationAsync(string userId)
+    internal static bool IsExplicitInteraction(string interactionType)
     {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-
-        if ((DateTime.UtcNow - weights.LastAdaptation).TotalDays < 7)
-        {
-            return;
-        }
-
-        await ((IAdaptiveLearningService)this).AdaptWeightsBasedOnSuccessRateAsync(userId);
-
-        var evolutions = await ((IAdaptiveLearningService)this).GetUserGenreEvolutionAsync(userId);
-        foreach (var evolution in evolutions)
-        {
-            evolution.LifecycleStage = await ((IAdaptiveLearningService)this).DetermineGenreLifecycleStageAsync(userId, evolution.Genre);
-            evolution.LastUpdated = DateTime.UtcNow;
-        }
-
-        await _dbContext.SaveChangesAsync();
-        _logger.LogInformation("Completed periodic adaptation");
-    }
-
-    async Task IAdaptiveLearningService.AdaptWeightsBasedOnSuccessRateAsync(string userId)
-    {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-
-        if (weights.RecommendationCount < 5)
-        {
-            return;
-        }
-
-        var userGuid = Guid.Parse(userId);
-        var recentFeedback = await _dbContext.RecommendationFeedbacks
-            .Where(rf => rf.UserId == userGuid)
-            .Where(rf => rf.RecommendedAt > DateTime.UtcNow.AddDays(-30))
-            .ToListAsync();
-
-        var factorSuccessRates = new Dictionary<string, (double totalSuccess, int count)>();
-
-        foreach (var feedback in recentFeedback)
-        {
-            foreach (var factor in feedback.ScoringFactors)
-            {
-                if (!factorSuccessRates.TryGetValue(factor.Key, out (double totalSuccess, int count) value))
-                {
-                    value = (0, 0);
-                    factorSuccessRates[factor.Key] = value;
-                }
-
-                var (totalSuccess, count) = value;
-                factorSuccessRates[factor.Key] = (totalSuccess + feedback.CalculatedSuccess, count + 1);
-            }
-        }
-
-        foreach (var factor in factorSuccessRates)
-        {
-            if (factor.Value.count < 3)
-            {
-                continue;
-            }
-
-            var averageSuccess = factor.Value.totalSuccess / factor.Value.count;
-            var adjustment = (averageSuccess - 0.5) * 0.1;
-
-            switch (factor.Key.ToLower())
-            {
-                case "genre":
-                    weights.GenreMatchWeight = Math.Max(0.05, Math.Min(1.0, weights.GenreMatchWeight + adjustment));
-                    break;
-                case "location":
-                    weights.LocationMatchWeight = Math.Max(0.05, Math.Min(1.0, weights.LocationMatchWeight + adjustment));
-                    break;
-                case "artist":
-                    weights.SimilarArtistWeight = Math.Max(0.05, Math.Min(1.0, weights.SimilarArtistWeight + adjustment));
-                    break;
-            }
-        }
-
-        weights.LastAdaptation = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
-    }
-
-    async Task<Dictionary<string, double>> IAdaptiveLearningService.GetGenreTrendsAsync(string userId, int daysPeriod)
-    {
-        var cutoffDate = DateTime.UtcNow.AddDays(-daysPeriod);
-        var userGuid = Guid.Parse(userId);
-        var evolutions = await _dbContext.GenreEvolutions
-            .Where(ge => ge.UserId == userGuid && ge.LastUpdated > cutoffDate)
-            .ToListAsync();
-
-        return evolutions.ToDictionary(e => e.Genre, e => e.PreferenceVelocity);
-    }
-
-    async Task<GenreLifecycleStage> IAdaptiveLearningService.DetermineGenreLifecycleStageAsync(string userId, string genre)
-    {
-        var userGuid = Guid.Parse(userId);
-        var evolution = await _dbContext.GenreEvolutions
-            .FirstOrDefaultAsync(ge => ge.UserId == userGuid && ge.Genre == genre);
-
-        if (evolution is null)
-        {
-            return GenreLifecycleStage.Discovery;
-        }
-
-        var daysSinceFirst = (DateTime.UtcNow - evolution.FirstEncountered).TotalDays;
-        var preference = evolution.CurrentPreference;
-        var velocity = evolution.PreferenceVelocity;
-
-        if (daysSinceFirst < 7)
-        {
-            return GenreLifecycleStage.Discovery;
-        }
-
-        if (velocity > 0.01 && preference < 0.7)
-        {
-            return GenreLifecycleStage.Growth;
-        }
-
-        if (Math.Abs(velocity) < 0.005 && preference > 0.6)
-        {
-            return GenreLifecycleStage.Maturity;
-        }
-
-        if (velocity < -0.01)
-        {
-            return GenreLifecycleStage.Decline;
-        }
-
-        if (velocity > 0.01 && daysSinceFirst > 180 && evolution.EncounterCount > 50)
-        {
-            return GenreLifecycleStage.Rediscovery;
-        }
-
-        return GenreLifecycleStage.Maturity;
-    }
-
-    async Task<List<string>> IAdaptiveLearningService.GetEmergingGenresForUserAsync(string userId)
-    {
-        var evolutions = await ((IAdaptiveLearningService)this).GetUserGenreEvolutionAsync(userId);
-
-        return [.. evolutions
-            .Where(e => e.LifecycleStage == GenreLifecycleStage.Growth ||
-                       e.LifecycleStage == GenreLifecycleStage.Discovery)
-            .Where(e => e.PreferenceVelocity > 0.01)
-            .OrderByDescending(e => e.PreferenceVelocity)
-            .Select(e => e.Genre)];
-    }
-
-    async Task<double> IAdaptiveLearningService.GetExplorationFactorAsync(string userId)
-    {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-        return weights.ExplorationFactor;
-    }
-
-    async Task IAdaptiveLearningService.UpdateExplorationFactorAsync(string userId, bool wasSuccessful)
-    {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-
-        if (wasSuccessful)
-        {
-            weights.ExplorationFactor = Math.Min(0.3, weights.ExplorationFactor * 1.05);
-        }
-        else
-        {
-            weights.ExplorationFactor = Math.Max(0.05, weights.ExplorationFactor * 0.95);
-        }
-
-        await _dbContext.SaveChangesAsync();
+        return interactionType.Trim().ToLowerInvariant() is "like" or "thumbs_up" or "positive" or "dislike" or "thumbs_down"
+            or "negative" or "not_interested" or "rating" or "explicit";
     }
 
     /// <summary>
-    /// Updates the diversity factor based on user success rate and preference patterns.
-    /// Higher success with varied genres = increase diversity, lower success = decrease diversity.
+    /// Applies an interaction to the stored feedback. Returns whether it was an explicit judgement.
     /// </summary>
-    private async Task UpdateDiversityFactorAsync(string userId, double successRate)
+    internal static bool ApplyInteraction(RecommendationFeedback feedback, RecommendationInteraction interaction)
     {
-        var weights = await ((IAdaptiveLearningService)this).GetUserScoringWeightsAsync(userId);
-
-        var userGuid = Guid.Parse(userId);
-        var recentFeedback = await _dbContext.RecommendationFeedbacks
-            .Where(rf => rf.UserId == userGuid)
-            .Where(rf => rf.RecommendedAt > DateTime.UtcNow.AddDays(-30))
-            .OrderByDescending(rf => rf.RecommendedAt)
-            .Take(20)
-            .ToListAsync();
-
-        if (recentFeedback.Count < 5)
+        switch (interaction.InteractionType.Trim().ToLowerInvariant())
         {
-            return;
+            case "like" or "thumbs_up" or "positive":
+                feedback.FeedbackType = FeedbackType.Positive;
+                return true;
+            case "dislike" or "thumbs_down" or "negative" or "not_interested":
+                feedback.FeedbackType = FeedbackType.Negative;
+                return true;
+            case "rating" or "explicit":
+                feedback.ExplicitRating = Math.Clamp(interaction.Rating, 0, 5);
+                feedback.FeedbackType = interaction.Rating switch
+                {
+                    >= 4 => FeedbackType.Positive,
+                    > 0 and <= 2 => FeedbackType.Negative,
+                    _ => FeedbackType.Explicit
+                };
+                return true;
+            case "click":
+                feedback.Clicked = true;
+                return false;
+            case "play":
+                feedback.PlayedTrack = true;
+                return false;
+            case "follow":
+                feedback.FollowedBand = true;
+                return false;
+            case "share":
+                feedback.SharedRecommendation = true;
+                return false;
+            case "save":
+                feedback.SavedForLater = true;
+                return false;
+            default:
+                return false;
         }
-
-        var successfulGenres = recentFeedback
-            .Where(f => f.CalculatedSuccess > 0.6)
-            .SelectMany(f => f.RecommendedGenres)
-            .Distinct()
-            .Count();
-
-        var unsuccessfulGenres = recentFeedback
-            .Where(f => f.CalculatedSuccess <= 0.4)
-            .SelectMany(f => f.RecommendedGenres)
-            .Distinct()
-            .Count();
-
-        var totalSuccessful = recentFeedback.Count(f => f.CalculatedSuccess > 0.6);
-        var totalUnsuccessful = recentFeedback.Count(f => f.CalculatedSuccess <= 0.4);
-
-        var diversitySuccessRatio = totalSuccessful > 0 ? (double)successfulGenres / totalSuccessful : 0;
-        var diversityFailureRatio = totalUnsuccessful > 0 ? (double)unsuccessfulGenres / totalUnsuccessful : 0;
-
-        if (diversitySuccessRatio > diversityFailureRatio && successRate > 0.6)
-        {
-            weights.DiversityFactor = Math.Min(0.3, weights.DiversityFactor * 1.05);
-        }
-        else if (diversityFailureRatio > diversitySuccessRatio && successRate < 0.5)
-        {
-            weights.DiversityFactor = Math.Max(0.05, weights.DiversityFactor * 0.95);
-        }
-
-        await _dbContext.SaveChangesAsync();
     }
 
-    private static double GetSeasonalFactor(GenreEvolution evolution, DateTime targetDate)
+    internal static void UpdateWeights(DynamicScoringWeights weights, IReadOnlyDictionary<string, double> factors, double error, bool isFirstFeedback, double success)
     {
-        var month = targetDate.Month;
-        var dayOfWeek = targetDate.DayOfWeek;
-
-        var seasonalFactor = 1.0;
-
-        if (evolution.MonthlyPreferences.ContainsKey(month))
+        if (isFirstFeedback)
         {
-            var monthlyAvg = evolution.MonthlyPreferences.Values.Average();
-            seasonalFactor *= evolution.MonthlyPreferences[month] / Math.Max(0.1, monthlyAvg);
+            weights.RecommendationCount++;
+            if (success > 0.5)
+            {
+                weights.PositiveFeedbackCount++;
+            }
+
+            weights.SuccessRate = (double)weights.PositiveFeedbackCount / weights.RecommendationCount;
         }
 
-        if (evolution.WeeklyPreferences.ContainsKey(dayOfWeek))
+        if (factors.Count > 0 && error != 0)
         {
-            var weeklyAvg = evolution.WeeklyPreferences.Values.Average();
-            seasonalFactor *= evolution.WeeklyPreferences[dayOfWeek] / Math.Max(0.1, weeklyAvg);
+            var updated = new Dictionary<string, double>(weights.FactorWeights);
+            foreach (var (factor, value) in factors)
+            {
+                if (!RecommendationFactors.DefaultWeights.ContainsKey(factor) || value <= 0)
+                {
+                    continue;
+                }
+
+                var current = RecommendationFactors.GetWeight(weights.FactorWeights, factor);
+                updated[factor] = Math.Clamp(current + (LearningRate * error * value), RecommendationFactors.MinWeight, RecommendationFactors.MaxWeight);
+            }
+
+            weights.FactorWeights = updated;
+
+            // Liking obscure picks nudges the user towards adventurous; disliking them nudges back.
+            if (!weights.AdventurousnessSetByUser && factors.TryGetValue(RecommendationFactors.Obscurity, out var obscurity))
+            {
+                weights.Adventurousness = Math.Clamp(
+                    weights.Adventurousness + (AdventurousnessRate * error * ((obscurity - 0.5) * 2)), 0.1, 0.9);
+            }
         }
 
-        return Math.Max(0.5, Math.Min(2.0, seasonalFactor));
+        weights.LastUpdated = DateTime.UtcNow;
+    }
+
+    private async Task<DynamicScoringWeights> GetOrCreateWeightsAsync(Guid userId)
+    {
+        var weights = await _dbContext.DynamicScoringWeights.FirstOrDefaultAsync(w => w.UserId == userId);
+
+        if (weights is null)
+        {
+            weights = new DynamicScoringWeights { UserId = userId };
+            _dbContext.DynamicScoringWeights.Add(weights);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        return weights;
+    }
+
+    private async Task UpdateGenrePreferencesAsync(Guid userId, IReadOnlyList<string> genres, FeedbackType feedbackType, DateTime now)
+    {
+        var feedbackValue = feedbackType == FeedbackType.Positive ? 1.0 : -0.5;
+
+        foreach (var genre in MusicTextNormalizer.NormalizeGenres(genres))
+        {
+            var evolution = await _dbContext.GenreEvolutions.FirstOrDefaultAsync(ge => ge.UserId == userId && ge.Genre == genre);
+
+            if (evolution is null)
+            {
+                _dbContext.GenreEvolutions.Add(new GenreEvolution
+                {
+                    UserId = userId,
+                    Genre = genre,
+                    CurrentPreference = feedbackValue,
+                    FirstEncountered = now,
+                    LastUpdated = now
+                });
+                continue;
+            }
+
+            evolution.PreviousPreference = evolution.CurrentPreference;
+            var days = (now - evolution.LastUpdated).TotalDays;
+            evolution.CurrentPreference = (0.3 * feedbackValue) + (0.7 * evolution.CurrentPreference);
+            evolution.PreferenceChange = evolution.CurrentPreference - evolution.PreviousPreference;
+            evolution.PreferenceVelocity = days > 0 ? evolution.PreferenceChange / days : evolution.PreferenceVelocity;
+            evolution.EncounterCount++;
+            evolution.LastUpdated = now;
+        }
     }
 }

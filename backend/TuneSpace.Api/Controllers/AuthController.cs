@@ -323,6 +323,11 @@ public class AuthController(
                 role = loginResponse.Role
             });
         }
+        catch (SpotifyApiException e)
+        {
+            _logger.LogWarning(e, "Spotify rejected the OAuth sign-in");
+            return SpotifyFailure(e);
+        }
         catch (Exception e)
         {
             _logger.LogError(e, "Error during Spotify OAuth authentication");
@@ -425,6 +430,11 @@ public class AuthController(
         {
             _logger.LogWarning(e, "Failed to connect Spotify account for user");
             return Conflict(e.Message);
+        }
+        catch (SpotifyApiException e)
+        {
+            _logger.LogWarning(e, "Spotify rejected the account connection");
+            return SpotifyFailure(e);
         }
         catch (Exception e)
         {
@@ -633,5 +643,17 @@ public class AuthController(
             _logger.LogError(e, "Error confirming email change");
             return StatusCode(500, "An error occurred while confirming the email change.");
         }
+    }
+
+    /// <summary>
+    /// Turns a Spotify rejection into a response the sign-in page can show.
+    /// </summary>
+    private ObjectResult SpotifyFailure(SpotifyApiException exception)
+    {
+        // Development Mode apps only serve Spotify accounts added under User Management in the developer dashboard.
+        return exception.StatusCode == System.Net.HttpStatusCode.Forbidden
+            ? StatusCode(StatusCodes.Status403Forbidden,
+                "This Spotify account isn't allowed to use TuneSpace yet. Ask the app owner to add it in the Spotify Developer Dashboard.")
+            : StatusCode(StatusCodes.Status400BadRequest, "Spotify sign-in failed or expired. Please try again.");
     }
 }

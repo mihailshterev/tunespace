@@ -9,6 +9,7 @@ public static class ResourceNames
     public const string Database = "tunespace-db";
     public const string Ollama = "ollama";
     public const string OllamaModel = "ollama-model";
+    public const string OllamaEmbeddingModel = "ollama-embedding-model";
     public const string Api = "api";
     public const string Frontend = "frontend";
 

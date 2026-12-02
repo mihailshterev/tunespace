@@ -12,6 +12,9 @@ public class ArtistEmbedding
 
     public string? SpotifyId { get; set; }
 
+    /// <summary>Set when the artist is a band registered on TuneSpace.</summary>
+    public Guid? BandId { get; set; }
+
     public string? BandcampUrl { get; set; }
 
     public List<string> Genres { get; set; } = [];
@@ -23,6 +26,9 @@ public class ArtistEmbedding
     public string? Tags { get; set; }
 
     public Vector? Embedding { get; set; }
+
+    /// <summary>The model that produced <see cref="Embedding"/>; vectors from different models aren't comparable.</summary>
+    public string? EmbeddingModel { get; set; }
 
     public int? Followers { get; set; }
 

@@ -23,8 +23,10 @@ public interface ISpotifyClient
     /// Retrieves the current user's top artists.
     /// </summary>
     /// <param name="token">The access token for authentication.</param>
+    /// <param name="timeRange">short_term (~4 weeks), medium_term (~6 months) or long_term (~1 year).</param>
+    /// <param name="limit">Number of artists, up to 50.</param>
     /// <returns>HTTP response containing the user's top artists.</returns>
-    Task<HttpResponseMessage> GetUserTopArtists(string token);
+    Task<HttpResponseMessage> GetUserTopArtists(string token, string timeRange = "short_term", int limit = 5);
 
     /// <summary>
     /// Retrieves the artists that the current user follows.

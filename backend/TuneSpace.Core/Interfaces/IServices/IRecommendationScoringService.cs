@@ -1,37 +1,26 @@
-using System.Collections.Concurrent;
-using TuneSpace.Core.DTOs.Responses.Spotify;
 using TuneSpace.Core.Models;
 
 namespace TuneSpace.Core.Interfaces.IServices;
 
 /// <summary>
-/// Service responsible for scoring bands based on user preferences and applying diversity algorithms.
+/// Scores every candidate on the same features (see <c>RecommendationFactors</c>) and picks a diverse final list.
 /// </summary>
 public interface IRecommendationScoringService
 {
     /// <summary>
-    /// Scores a list of bands based on various factors including genre match, location, popularity, and more.
+    /// Sets <see cref="BandModel.ScoringFactors"/> and <see cref="BandModel.RelevanceScore"/> (0-1) on every candidate.
     /// </summary>
-    /// <param name="bands">List of band models to score.</param>
-    /// <param name="userGenres">List of genres preferred by the user.</param>
-    /// <param name="location">User's location for location-based scoring.</param>
-    /// <param name="topArtists">List of user's top artists from Spotify.</param>
-    /// <param name="isRegistered">Whether the bands being scored are registered in the system.</param>
-    /// <param name="isFromSearch">Whether the bands are from a search result. Default is false.</param>
-    /// <returns>List of scored band models with RelevanceScore property populated.</returns>
-    List<BandModel> ScoreBands(
-        List<BandModel> bands,
-        List<string> userGenres,
-        string location,
-        List<SpotifyArtistDTO> topArtists,
-        bool isRegistered,
-        bool isFromSearch = false);
+    /// <param name="recentlyRecommended">Normalized artist name to when it was last shown; recent ones are damped.</param>
+    void Score(
+        IReadOnlyList<BandModel> candidates,
+        TasteProfile profile,
+        IReadOnlyDictionary<string, double>? learnedWeights,
+        IReadOnlyDictionary<string, DateTime> recentlyRecommended);
 
     /// <summary>
-    /// Applies diversity and exploration algorithms to create a balanced set of recommendations.
+    /// Picks up to <paramref name="count"/> candidates balancing relevance against genre variety (maximal marginal
+    /// relevance), spreading at least <paramref name="minRegisteredShare"/> of TuneSpace bands through the list.
     /// </summary>
-    /// <param name="recommendedBands">Initial list of scored band recommendations.</param>
-    /// <param name="previouslyRecommendedBands">Dictionary of previously recommended band IDs and when they were recommended.</param>
-    /// <returns>A diverse list of recommended bands optimized for discovery.</returns>
-    List<BandModel> ApplyDiversityAndExploration(List<BandModel> recommendedBands, ConcurrentDictionary<string, DateTime> previouslyRecommendedBands);
+    /// <param name="diversity">0 = pure relevance, 1 = maximum variety.</param>
+    List<BandModel> SelectDiverse(IReadOnlyList<BandModel> candidates, int count, double diversity, double minRegisteredShare);
 }

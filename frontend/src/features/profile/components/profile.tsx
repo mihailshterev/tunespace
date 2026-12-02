@@ -32,6 +32,7 @@ import SpotifyConnectionStatus from "@/shared/spotify/components/spotify-connect
 import SpotifyFallback from "@/shared/spotify/components/spotify-fallback";
 import type SpotifyArtist from "@/shared/spotify/types/spotify-artist";
 import QuickShareButton from "@/features/discovery/components/quick-share-button";
+import { LastFmSettingsSection } from "@/features/discovery/components/lastfm-link";
 import { Link } from "react-router";
 
 interface ProfileProps {
@@ -619,6 +620,7 @@ const Profile = ({
                 userEmail={auth?.email || ""}
                 isExternalProvider={auth?.isExternalProvider || false}
               />
+              <LastFmSettingsSection />
             </TabsContent>
           )}
         </Tabs>

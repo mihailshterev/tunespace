@@ -1,175 +1,84 @@
 using Microsoft.Extensions.Logging;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.Interfaces.IClients;
-using TuneSpace.Core.Interfaces.IInfrastructure;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
 
-internal class DataEnrichmentService(
-    ILastFmClient lastFmClient,
-    IBandCachingService cachingService,
-    ILogger<DataEnrichmentService> logger,
-    IApiThrottler apiThrottler) : IDataEnrichmentService
+internal class DataEnrichmentService(ILastFmClient lastFmClient, ILogger<DataEnrichmentService> logger) : IDataEnrichmentService
 {
     private readonly ILastFmClient _lastFmClient = lastFmClient;
-    private readonly IBandCachingService _cachingService = cachingService;
     private readonly ILogger<DataEnrichmentService> _logger = logger;
-    private readonly IApiThrottler _apiThrottler = apiThrottler;
 
-    async Task<List<BandModel>> IDataEnrichmentService.EnrichMultipleBandsAsync(List<BandModel> bands)
+    private const int MaxConcurrentLookups = 5;
+
+    bool IDataEnrichmentService.IsAvailable => _lastFmClient.IsEnabled;
+
+    async Task IDataEnrichmentService.EnrichAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken)
     {
-        if (bands.Count == 0)
+        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
+        // Without it candidates keep no listener counts, so the underground listener limit has nothing to filter.
+        if (!_lastFmClient.IsEnabled)
         {
-            return bands;
+            return;
         }
 
-        var bandNames = bands.Select(b => b.Name).Distinct().ToList();
-        var enrichedDataDictionary = new Dictionary<string, BandModel>(StringComparer.OrdinalIgnoreCase);
+        using var throttle = new SemaphoreSlim(MaxConcurrentLookups);
 
-        for (int i = 0; i < bandNames.Count; i += 5)
+        var tasks = bands.Where(band => !band.IsRegistered).Select(async band =>
         {
-            var batchTasks = bandNames.Skip(i).Take(5)
-                .Select(async name =>
-                {
-                    try
-                    {
-                        return (name, await GetCachedBandDataAsync(name));
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Failed to enrich data for band {BandName}", name);
-                        return (name, null);
-                    }
-                });
-
-            var results = await Task.WhenAll(batchTasks);
-
-            foreach (var (name, data) in results)
+            await throttle.WaitAsync(cancellationToken);
+            try
             {
-                if (data != null)
-                    enrichedDataDictionary[name] = data;
+                Apply(band, await _lastFmClient.GetBandDataAsync(band.Name));
             }
-        }
-
-        foreach (var band in bands)
-        {
-            if (enrichedDataDictionary.TryGetValue(band.Name, out var enrichedData))
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                band.Listeners = enrichedData.Listeners;
-                band.PlayCount = enrichedData.PlayCount;
-
-                if (string.IsNullOrEmpty(band.ImageUrl))
-                {
-                    band.ImageUrl = enrichedData.ImageUrl;
-                }
-
-                if (band.Genres.Count == 0)
-                {
-                    band.Genres = enrichedData.Genres;
-                }
-                else if (enrichedData.Genres.Count > 0)
-                {
-                    band.Genres.AddRange(enrichedData.Genres.Except(band.Genres, StringComparer.OrdinalIgnoreCase));
-                }
-
-                band.SimilarArtists = enrichedData.SimilarArtists;
+                _logger.LogDebug(ex, "Last.fm enrichment failed for a candidate");
             }
-        }
-
-        return bands;
-    }
-
-    public async Task<BandModel?> GetCachedBandDataAsync(string bandName)
-    {
-        string cacheKey = $"band:{bandName}";
-
-        if (!_cachingService.TryGetCachedItem(cacheKey, out BandModel? bandData))
-        {
-            bandData = await _apiThrottler.ThrottledApiCall(() => _lastFmClient.GetBandDataAsync(bandName));
-            _cachingService.CacheItem(cacheKey, bandData, TimeSpan.FromHours(24));
-        }
-
-        return bandData;
-    }
-
-    async Task<Dictionary<string, List<BandModel>>> IDataEnrichmentService.GetSimilarBandsForMultipleArtistsAsync(
-        List<string> artistNames, int maxSimilarPerArtist, HashSet<string>? processedBandNames,
-        bool isRegisteredBandSimilar)
-    {
-        var result = new Dictionary<string, List<BandModel>>(StringComparer.OrdinalIgnoreCase);
-        using var semaphore = new SemaphoreSlim(3);
-        var tasks = new List<Task>();
-
-        foreach (var artistName in artistNames)
-        {
-            tasks.Add(Task.Run(async () =>
+            finally
             {
-                await semaphore.WaitAsync();
-                try
-                {
-                    string cacheKey = $"similar-bands:{artistName}:{maxSimilarPerArtist}";
-
-                    if (!_cachingService.TryGetCachedItem(cacheKey, out List<string>? similarArtistNames))
-                    {
-                        similarArtistNames = await _lastFmClient.GetSimilarBandsAsync(artistName, maxSimilarPerArtist);
-                        _cachingService.CacheItem(cacheKey, similarArtistNames, TimeSpan.FromHours(12));
-                    }
-
-                    var bandModels = new List<BandModel>();
-
-                    foreach (var similarArtistName in similarArtistNames ?? Enumerable.Empty<string>())
-                    {
-                        if (processedBandNames?.Contains(similarArtistName) == true)
-                        {
-                            continue;
-                        }
-
-                        try
-                        {
-                            var band = await GetCachedBandDataAsync(similarArtistName);
-
-                            if (band == null)
-                            {
-                                continue;
-                            }
-
-                            if (isRegisteredBandSimilar)
-                            {
-                                band.SimilarToRegisteredBand = artistName;
-                            }
-                            else
-                            {
-                                band.SimilarToArtistName = artistName;
-                            }
-
-                            bandModels.Add(band);
-
-                            processedBandNames?.Add(similarArtistName);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogWarning(ex, "Failed to get data for similar band {BandName}", similarArtistName);
-                        }
-                    }
-
-                    lock (result)
-                    {
-                        result[artistName] = bandModels;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error finding similar bands for {ArtistName}", artistName);
-                }
-                finally
-                {
-                    semaphore.Release();
-                }
-            }));
-        }
+                throttle.Release();
+            }
+        });
 
         await Task.WhenAll(tasks);
-        return result;
+    }
+
+    async Task<BandModel?> IDataEnrichmentService.VerifyArtistAsync(string artistName)
+    {
+        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
+        if (!_lastFmClient.IsEnabled)
+        {
+            return null;
+        }
+
+        try
+        {
+            var data = await _lastFmClient.GetBandDataAsync(artistName);
+            return data.Listeners > 0 ? data : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Last.fm verification failed");
+            return null;
+        }
+    }
+
+    private static void Apply(BandModel band, BandModel lastFm)
+    {
+        band.Listeners = lastFm.Listeners;
+        band.PlayCount = lastFm.PlayCount;
+        band.Genres = MusicTextNormalizer.NormalizeGenres(band.Genres.Concat(lastFm.Genres));
+
+        if (!string.IsNullOrEmpty(lastFm.ExternalUrl))
+        {
+            band.ExternalUrls.TryAdd("lastfm", lastFm.ExternalUrl);
+            if (string.IsNullOrEmpty(band.ExternalUrl))
+            {
+                band.ExternalUrl = lastFm.ExternalUrl;
+            }
+        }
     }
 }

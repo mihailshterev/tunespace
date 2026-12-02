@@ -67,6 +67,12 @@ internal class SpotifyService(
             var response = await _spotifyClient.GetToken(parameters);
             var content = await response.Content.ReadAsStringAsync();
 
+            // An expired or already used code comes back as 400 invalid_grant.
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new SpotifyApiException($"Spotify rejected the authorization code: {content}", response.StatusCode);
+            }
+
             var tokenResponse = JsonSerializer.Deserialize<SpotifyTokenResponse>(content, jsonSerializerOptions)
                 ?? throw new SpotifyApiException("Failed to deserialize token response");
 
@@ -87,7 +93,7 @@ internal class SpotifyService(
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new SpotifyApiException("Error retrieving Spotify user data");
+                throw new SpotifyApiException("Error retrieving Spotify user data", response.StatusCode);
             }
 
             var user = JsonSerializer.Deserialize<SpotifyApiProfileResponse>(await response.Content.ReadAsStringAsync())
@@ -119,7 +125,7 @@ internal class SpotifyService(
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new SpotifyApiException("Error retrieving Spotify user info");
+                throw new SpotifyApiException("Error retrieving Spotify user info", response.StatusCode);
             }
 
             var userInfo = JsonSerializer.Deserialize<SpotifyApiProfileResponse>(await response.Content.ReadAsStringAsync())
@@ -134,11 +140,11 @@ internal class SpotifyService(
         }
     }
 
-    async Task<List<SpotifyArtistDTO>> ISpotifyService.GetUserTopArtistsAsync(string token)
+    async Task<List<SpotifyArtistDTO>> ISpotifyService.GetUserTopArtistsAsync(string token, string timeRange, int limit)
     {
         try
         {
-            var response = await _spotifyClient.GetUserTopArtists(token);
+            var response = await _spotifyClient.GetUserTopArtists(token, timeRange, limit);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -150,7 +156,9 @@ internal class SpotifyService(
             var artistDtos = rootObject?.Items.Select(item =>
                 new SpotifyArtistDTO
                 {
+                    Id = item.Id,
                     Name = item.Name,
+                    Genres = item.Genres,
                     Popularity = item.Popularity,
                     Followers = item.Followers,
                     Images = [new() { Url = item.Images.OrderByDescending(img => img.Width * img.Height).FirstOrDefault()?.Url ?? string.Empty }]

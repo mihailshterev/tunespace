@@ -1,31 +1,36 @@
 namespace TuneSpace.Core.Common;
 
 /// <summary>
-/// Constants used by the MusicDiscoveryService
+/// Tuning constants for the recommendation engine.
 /// </summary>
 public static class MusicDiscoveryConstants
 {
-    public const int MaxRecommendations = 30;
-    public const double RegisteredBandBonus = 0.5;
-    public const double DiversityFactor = 0.15;
-    public const double ExplorationFactor = 0.1;
-    public const double UndergroundBandBonus = 0.25;
-    public const double NewRegistrationBonus = 0.2;
-    public const double MinRegisteredBandPercentage = 0.35;
-    public const int RecommendationCooldownDays = 7;
-    public const int MaxPopularityForUnderground = 30;
-    public const int UndergroundArtistsToFetch = 25;
-    public const int UndergroundListenersThreshold = 10000;
-    public const int MaxLastFmListenersForUnderground = 100000;
-    public const int SpotifySearchPageSize = 10;
-    public const int MaxSpotifySearchOffset = 50;
-    public const double UnknownPopularity = 50;
+    public const int DefaultRecommendations = 30;
+    public const int MaxRecommendations = 50;
 
-    public const double GenreMatchScore = 0.3;
-    public const double LocationMatchBonus = 0.3;
-    public const double ListenerScoreFactor = 0.2;
-    public const double SimilarArtistBonus = 0.2;
-    public const double ExtraGenreMatchScore = 0.15;
-    public const double NewReleaseBonus = 0.2;
-    public const double HipsterTagBonus = 0.1;
+    /// <summary>Share of the list reserved for relevant TuneSpace bands, spread through it.</summary>
+    public const double MinRegisteredBandShare = 0.3;
+
+    /// <summary>External candidates looked up on Last.fm per request, to bound API calls.</summary>
+    public const int MaxEnrichedCandidates = 90;
+
+    /// <summary>
+    /// External artists above this many Last.fm listeners are too mainstream for the platform. Adventurous users
+    /// get a stricter limit (see <see cref="UndergroundListenerLimit"/>).
+    /// </summary>
+    public const int MaxLastFmListenersForUnderground = 250_000;
+    public const int MinLastFmListenersLimit = 50_000;
+
+    public const int AIRerankCandidates = 25;
+    public const int AIMaxSuggestions = 5;
+    public const double AISuggestionConfidence = 0.7;
+
+    public static readonly TimeSpan RecommendationCooldown = TimeSpan.FromDays(7);
+    public static readonly TimeSpan ResultCacheDuration = TimeSpan.FromMinutes(20);
+
+    public static int UndergroundListenerLimit(double adventurousness)
+    {
+        var range = MaxLastFmListenersForUnderground - MinLastFmListenersLimit;
+        return MaxLastFmListenersForUnderground - (int)(range * Math.Clamp(adventurousness, 0, 1));
+    }
 }

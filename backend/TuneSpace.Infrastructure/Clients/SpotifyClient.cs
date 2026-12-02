@@ -52,9 +52,9 @@ internal class SpotifyClient(HttpClient httpClient) : ISpotifyClient
         return await _httpClient.SendAsync(request);
     }
 
-    async Task<HttpResponseMessage> ISpotifyClient.GetUserTopArtists(string token)
+    async Task<HttpResponseMessage> ISpotifyClient.GetUserTopArtists(string token, string timeRange, int limit)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "me/top/artists?time_range=short_term&limit=5&offset=0");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"me/top/artists?time_range={Uri.EscapeDataString(timeRange)}&limit={limit}&offset=0");
         SetAuthorizationHeader(request, token);
         return await _httpClient.SendAsync(request);
     }

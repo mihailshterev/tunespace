@@ -14,6 +14,8 @@ var database = postgres.AddDatabase(ResourceNames.Database, PostgresConfig.Datab
 // Local inference for the AI recommendations. Optional: the API starts once the server is up, without waiting for
 // the model download, and the recommendation features fall back until the model is ready.
 var ollama = builder.AddOllama(ResourceNames.Ollama)
+    .WithImage(OllamaConfig.Image, OllamaConfig.Tag)
+    .WithImageSHA256(OllamaConfig.Digest)
     .WithDataVolume();
 
 if (builder.Configuration.GetValue(OllamaConfig.UseGpuKey, defaultValue: false))
@@ -22,6 +24,7 @@ if (builder.Configuration.GetValue(OllamaConfig.UseGpuKey, defaultValue: false))
 }
 
 ollama.AddModel(ResourceNames.OllamaModel, OllamaConfig.Model);
+ollama.AddModel(ResourceNames.OllamaEmbeddingModel, OllamaConfig.EmbeddingModel);
 
 // Generated once and persisted in the AppHost's user secrets, so sign-ins survive restarts.
 var jwtSecret = builder.AddParameter(
@@ -35,6 +38,7 @@ var api = builder.AddProject<Projects.TuneSpace_Api>(ResourceNames.Api, launchPr
     .WithEnvironment("Jwt__Secret", jwtSecret)
     .WithEnvironment("Ollama__Endpoint", ollama.GetEndpoint("http")).WaitFor(ollama)
     .WithEnvironment("Ollama__Model", OllamaConfig.Model)
+    .WithEnvironment("Ollama__EmbeddingModel", OllamaConfig.EmbeddingModel)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints()
     .WithUrlForEndpoint("http", url =>

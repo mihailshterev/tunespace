@@ -11,6 +11,8 @@ export interface RequestConfig {
   withCredentials?: boolean;
   responseType?: "json" | "blob" | "text";
   signal?: AbortSignal;
+  /** Don't try to refresh the session when this request returns 401 (used by the refresh call itself). */
+  skipAuthRefresh?: boolean;
   _retry?: boolean;
 }
 
@@ -44,26 +46,6 @@ export class HttpError extends Error {
     Object.setPrototypeOf(this, HttpError.prototype);
   }
 }
-
-interface QueueItem {
-  resolve: (value?: any) => void;
-  reject: (error?: any) => void;
-}
-
-let isRefreshing = false;
-let failedQueue: QueueItem[] = [];
-
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-
-  failedQueue = [];
-};
 
 const isAbsoluteURL = (url: string): boolean =>
   /^([a-z][a-z\d+\-.]*:)?\/\//i.test(url);
@@ -199,7 +181,7 @@ const request = async <T = any>(
     signal: config.signal,
   });
 
-  if (response.status === 401 && !config._retry) {
+  if (response.status === 401 && !config._retry && !config.skipAuthRefresh) {
     return handleUnauthorized<T>(method, url, data, config);
   }
 
@@ -226,40 +208,27 @@ const request = async <T = any>(
   };
 };
 
+/**
+ * Refreshes the session once and retries the request. Concurrent 401s share the same refresh (see refreshToken),
+ * and a failed refresh ends the session instead of waiting on itself.
+ */
 const handleUnauthorized = async <T>(
   method: HttpMethod,
   url: string,
   data: any,
   config: RequestConfig,
 ): Promise<HttpResponse<T>> => {
-  const updateAuth = useAuthStore.getState().updateAuth;
-  const clearAuth = useAuthStore.getState().clearAuth;
-
-  const retryConfig: RequestConfig = { ...config, _retry: true };
-
-  if (isRefreshing) {
-    return new Promise<void>((resolve, reject) => {
-      failedQueue.push({ resolve, reject });
-    }).then(() => request<T>(method, url, data, retryConfig));
-  }
-
-  isRefreshing = true;
+  const { updateAuth, clearAuth } = useAuthStore.getState();
 
   try {
     const response = await refreshToken();
-
     updateAuth({ accessToken: response.accessToken });
-
-    processQueue(null, response.accessToken);
-
-    return await request<T>(method, url, data, retryConfig);
   } catch (err) {
-    processQueue(err, null);
     clearAuth();
     throw err;
-  } finally {
-    isRefreshing = false;
   }
+
+  return request<T>(method, url, data, { ...config, _retry: true });
 };
 
 const httpClient = {

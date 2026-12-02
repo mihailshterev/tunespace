@@ -21,6 +21,7 @@ import { DeleteBandSection } from "./delete-band-section";
 import { getErrorMessage } from "@/shared/api/error-message";
 import useMerchandise from "@/features/band/hooks/useMerchandise";
 import BandFollowers from "./band-followers";
+import AudienceInsightsCard from "./audience-insights-card";
 import BandMessagingDashboard from "./band-messaging-dashboard";
 import { useBandFollow } from "@/features/band/hooks/useBandFollow";
 import useBandChat from "@/features/band/hooks/useBandChat";
@@ -583,6 +584,11 @@ const BandDashboard = () => {
                   </CardContent>
                 </Card>
               </div>
+              {bandData.band?.id && (
+                <div className="mt-6">
+                  <AudienceInsightsCard bandId={bandData.band.id} />
+                </div>
+              )}
             </div>
           </div>
           <div className="mb-10">

@@ -17,8 +17,6 @@
       <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
       <PackageReference Include="Pgvector.EntityFrameworkCore" />
       <PackageReference Include="Microsoft.Extensions.VectorData.Abstractions" />
-      <PackageReference Include="Microsoft.ML.OnnxRuntime" />
-      <PackageReference Include="Microsoft.ML.Tokenizers" />
       <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
       <PackageReference Include="FluentEmail.Core" />
       <PackageReference Include="FluentEmail.Smtp" />

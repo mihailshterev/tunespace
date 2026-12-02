@@ -7,6 +7,11 @@ namespace TuneSpace.Infrastructure.Data;
 
 public class TuneSpaceDbContext(DbContextOptions<TuneSpaceDbContext> options) : IdentityDbContext<User, ApplicationRole, Guid>(options)
 {
+    /// <summary>
+    /// Size of the embedding vectors. EmbeddingGemma 2 (and the original EmbeddingGemma) produce 768 dimensions.
+    /// </summary>
+    public const int EmbeddingDimensions = 768;
+
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<Band> Bands { get; set; } = null!;
     public DbSet<Follow> Follows { get; set; } = null!;
@@ -62,6 +67,7 @@ public class TuneSpaceDbContext(DbContextOptions<TuneSpaceDbContext> options) : 
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.ArtistName).IsUnique();
             entity.HasIndex(e => e.SpotifyId);
+            entity.HasIndex(e => e.BandId);
             entity.HasIndex(e => e.DataSource);
             entity.Property(e => e.Genres)
                 .HasConversion(
@@ -69,7 +75,7 @@ public class TuneSpaceDbContext(DbContextOptions<TuneSpaceDbContext> options) : 
                     v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList());
 
             entity.Property(e => e.Embedding)
-                .HasColumnType("vector(384)");
+                .HasColumnType($"vector({EmbeddingDimensions})");
         });
 
         modelBuilder.Entity<RecommendationContext>(entity =>
@@ -90,13 +96,17 @@ public class TuneSpaceDbContext(DbContextOptions<TuneSpaceDbContext> options) : 
                     v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList());
 
             entity.Property(e => e.UserPreferenceEmbedding)
-                .HasColumnType("vector(384)");
+                .HasColumnType($"vector({EmbeddingDimensions})");
         });
 
         modelBuilder.Entity<DynamicScoringWeights>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.UserId).IsUnique();
+            entity.Property(e => e.FactorWeights)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, double>());
         });
 
         modelBuilder.Entity<GenreEvolution>(entity =>

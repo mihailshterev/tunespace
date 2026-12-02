@@ -52,7 +52,7 @@ Traditional discovery methods - browsing record stores, word-of-mouth recommenda
 
 The platform delivers on this vision through:
 
-- **Intelligent music discovery** - an AI-assisted recommendation system that analyzes a user's Spotify listening history and combines data from multiple sources (Spotify, Last.fm, MusicBrainz, Bandcamp) to suggest artists that match the user's taste while encouraging meaningful exploration.
+- **Intelligent music discovery** - an AI-assisted recommendation system that builds a taste profile from Spotify, Last.fm, followed bands and feedback, and combines data from multiple sources (Last.fm, MusicBrainz, Bandcamp, TuneSpace itself) to suggest artists that match the user's taste while encouraging meaningful exploration.
 - **A focus on underground artists** - algorithms tuned to find talent early in an artist's journey, giving listeners early access before that music goes mainstream.
 - **A living community** - integrated forums, real-time chat, and social features that create spaces for in-depth music discussion and authentic connection.
 - **Live-event integration** - an events system that connects artists with local fans and promotes the live scene that is essential to underground culture.
@@ -173,7 +173,7 @@ The application is built on a modern stack chosen for scalability, performance, 
 | **ASP.NET Core Identity**                  | User identity, roles, password hashing, email confirmation, lockout.                                              |
 | **JWT Bearer Authentication**              | Stateless access tokens, paired with persisted refresh tokens.                                                    |
 | **ONNX Runtime + Microsoft.ML.Tokenizers** | On-device inference and tokenization for generating text embeddings.                                              |
-| **Ollama** (`gemma3:1b`)                   | Local large-language-model used for RAG-based recommendation prompts.                                             |
+| **Ollama** (`gemma4:e2b`, `embeddinggemma-2`) | Local models: Gemma 4 E2B reranks and explains recommendations; EmbeddingGemma 2 produces embeddings for semantic search. |
 | **FluentEmail (SMTP)**                     | Templated transactional email (registration, password reset, email change).                                       |
 | **Microsoft.Extensions.Http.Resilience**   | Resilient HTTP calls (retries, circuit breakers, timeouts) for external APIs.                                     |
 | **Serilog**                                | Structured logging with request logging.                                                                          |
@@ -185,7 +185,7 @@ The application is built on a modern stack chosen for scalability, performance, 
 - **Bandcamp** - underground artist discovery and catalog data.
 - **MusicBrainz** - comprehensive music metadata and local-artist discovery.
 - **Last.fm** - similar-artist relationships and enriched metadata.
-- **Ollama** - local LLM inference for AI recommendations.
+- **Ollama** - local LLM inference (Gemma 4 E2B) and embeddings (EmbeddingGemma 2) for AI recommendations.
 
 ### Development Environments
 
@@ -296,7 +296,7 @@ Key config files: `next.config.ts`, `tailwind.config.ts`, `tsconfig.json`, `esli
 
 **[`TuneSpace.Application`](../backend/TuneSpace.Application)** - the heart of the business logic.
 
-- `Services` - domain services. Notable sub-areas: `AI` (`AIRecommendationService`, `EnhancedAIPromptService`) and `MusicDiscovery` (`ArtistDiscoveryService`, `CollaborativeFilteringService`, `DataEnrichmentService`, `RecommendationScoringService`, `AdaptiveRecommendationScoringService`, `AdaptiveLearningService`, `BandCachingService`). Top-level services cover auth, users, bands, chat, forums, events, merchandise, notifications, Spotify, embeddings, vector search, tokens, and more.
+- `Services` - domain services. Notable sub-areas: `AI` (`AIRecommendationService`) and `MusicDiscovery` (`TasteProfileService`, `RecommendationCandidateService`, `CollaborativeFilteringService`, `DataEnrichmentService`, `RecommendationScoringService`, `AdaptiveLearningService`, `BandAudienceService`, `BandCachingService`). Top-level services cover auth, users, bands, chat, forums, events, merchandise, notifications, Spotify, embeddings, vector search, tokens, and more.
 - `BackgroundServices` - `AdaptiveLearningBackgroundService` and `RefreshTokenCleanupService`.
 - `Common` - shared utilities used across services.
 - `ServiceCollectionExtensions.cs` - registers all application-level services.
@@ -379,29 +379,30 @@ The core innovation of TuneSpace is a **hybrid recommendation engine** that comb
 
 The engine runs a carefully sequenced, six-stage process:
 
-1. **User data collection** - gathers the user's Spotify listening history (recently played, followed artists, top artists).
-2. **Genre analysis & enrichment** - analyzes and expands genres based on listening patterns.
-3. **Multi-source aggregation** - fetches recommendations from several sources, in parallel.
-4. **Data processing & enrichment** - enriches raw results and generates similar-artist suggestions.
-5. **Adaptive scoring & ranking** - applies scoring algorithms with confidence boosting, using per-user adaptive weights when available (falling back to standard scoring otherwise).
-6. **Final processing** - applies diversity algorithms, deduplication, and cooldown management so the same artists aren't repeatedly recommended.
+1. **Taste profile** - merges weighted seed artists and genres from Spotify (optional), a linked Last.fm account, followed TuneSpace bands, past feedback, learned genre preferences and explicitly chosen genres ([`TasteProfileService`](../backend/TuneSpace.Application/Services/MusicDiscovery/TasteProfileService.cs)).
+2. **Candidate gathering** - collects candidates from every source below; database sources run sequentially and external APIs in parallel ([`RecommendationCandidateService`](../backend/TuneSpace.Application/Services/MusicDiscovery/RecommendationCandidateService.cs)).
+3. **Merging, enrichment & filtering** - merges candidates found by several sources, enriches external artists with Last.fm listener counts and tags, and drops artists that are too mainstream or already known to the user.
+4. **Unified scoring** - scores every candidate on the same features (genre match, similarity, location, obscurity, TuneSpace membership, upcoming nearby shows, fan overlap, semantic similarity, new release, source agreement) with per-user weights learned from feedback ([`RecommendationScoringService`](../backend/TuneSpace.Application/Services/MusicDiscovery/RecommendationScoringService.cs)).
+5. **Optional AI curation** - a local language model reranks and explains the best candidates and may suggest a few extra artists, which are verified against Last.fm before use.
+6. **Selection & learning** - a maximal-marginal-relevance pass keeps the list varied and reserves a share for TuneSpace bands; every recommendation shown is logged so later feedback can update the weights.
 
 ### Recommendation Sources
 
 The engine draws from multiple, complementary sources:
 
-1. **Local band discovery** - uses MusicBrainz and Bandcamp to identify emerging local artists by geography and genre.
-2. **Registered-band promotion** - prioritizes bands registered on the platform, creating value for the artist community.
-3. **Underground discovery** - uses Spotify search to surface lesser-known artists with low popularity scores but high genre relevance.
-4. **Similar-artist discovery** - uses Last.fm similarity to expand recommendation networks along acoustic/stylistic relationships.
-5. **AI-enhanced recommendations** - uses a local large-language model (Ollama, `gemma3:1b`) with **Retrieval-Augmented Generation (RAG)**, grounded by vector search over artist embeddings.
-6. **Collaborative filtering** - analyzes similarity between users to recommend artists liked by listeners with comparable behavior.
+1. **Local band discovery** - uses MusicBrainz (active artists by city or country) and Bandcamp (by country) to identify local artists by geography and genre.
+2. **Registered-band promotion** - prioritizes bands registered on the platform, including their upcoming shows, creating value for the artist community.
+3. **Underground discovery** - uses deeper pages of Last.fm tag charts and Bandcamp new releases to surface lesser-known artists in the user's genres.
+4. **Similar-artist discovery** - uses Last.fm similarity scores to expand recommendation networks along stylistic relationships.
+5. **Semantic search** - finds artists close to the user's taste in an embedding space built with EmbeddingGemma 2 and queried with `pgvector`.
+6. **Collaborative filtering** - recommends bands followed by fans of the user's bands, and artists liked by listeners who liked the same recommendations, using TuneSpace's own data.
+7. **AI curation** - a local large-language model (Ollama, `gemma4:e2b`) reranks and explains grounded candidates with structured output.
 
 ### The AI Subsystem
 
 Within this hybrid approach, AI is one key component among several. The AI subsystem ([`AIRecommendationService`](../backend/TuneSpace.Application/Services/AI/AIRecommendationService.cs)) uses:
 
-- **Vector embeddings** - 384-dimensional representations capturing semantic relationships among artists, genres, and user preferences, generated on-device with ONNX Runtime + ML Tokenizers ([`EmbeddingService`](../backend/TuneSpace.Application/Services/EmbeddingService.cs)) and stored/queried via `pgvector` ([`VectorSearchService`](../backend/TuneSpace.Application/Services/VectorSearchService.cs)).
+- **Vector embeddings** - 768-dimensional representations of artists and listener tastes, generated locally by EmbeddingGemma 2 through Ollama with its retrieval task prompts ([`EmbeddingService`](../backend/TuneSpace.Application/Services/EmbeddingService.cs)) and stored/queried via `pgvector` ([`VectorSearchService`](../backend/TuneSpace.Application/Services/VectorSearchService.cs)). A background job ([`EmbeddingIndexBackgroundService`](../backend/TuneSpace.Application/BackgroundServices/EmbeddingIndexBackgroundService.cs)) keeps the index complete and re-embeds everything when the embedding model changes.
 - **Dynamic scoring weights** - recommendation scoring that adapts to feedback from user interactions.
 - **Confidence scoring & explainable AI** - multi-dimensional evaluation, adaptive confidence calibration, and automatically generated explanations for recommendations.
 - **Feedback processing** - tracking of user interactions with immediate updates to scoring parameters and success-rate analysis, continually refined by the `AdaptiveLearningBackgroundService`.
@@ -558,7 +559,7 @@ The REST API is organized into twelve controllers under the `/api/[controller]` 
 
 - **Backend:** .NET 10 SDK, PostgreSQL (with the `pgvector` extension available).
 - **Frontend:** Node.js 20+, pnpm.
-- **External:** a Spotify Developer account; a local Ollama instance running the `gemma3:1b` model for AI recommendations.
+- **External:** a Spotify Developer account; a local Ollama instance with the `gemma4:e2b` and `embeddinggemma-2:740m` models for AI recommendations.
 
 ### Backend
 

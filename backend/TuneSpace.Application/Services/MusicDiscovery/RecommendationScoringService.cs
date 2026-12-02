@@ -1,6 +1,4 @@
-using System.Collections.Concurrent;
 using TuneSpace.Core.Common;
-using TuneSpace.Core.DTOs.Responses.Spotify;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
 
@@ -8,219 +6,232 @@ namespace TuneSpace.Application.Services.MusicDiscovery;
 
 internal class RecommendationScoringService : IRecommendationScoringService
 {
-    private static readonly ConcurrentDictionary<string, DateTime> _registeredBandDates = new();
-    private readonly Lock _recommendationLock = new();
+    private static readonly TimeSpan CooldownPeriod = TimeSpan.FromDays(7);
+    private const double MinRegisteredScoreRatio = 0.35;
+    private const double JitterAmplitude = 0.03;
 
-    List<BandModel> IRecommendationScoringService.ScoreBands(
-        List<BandModel> bands,
-        List<string> userGenres,
-        string location,
-        List<SpotifyArtistDTO> topArtists,
-        bool isRegistered,
-        bool isFromSearch)
+    void IRecommendationScoringService.Score(
+        IReadOnlyList<BandModel> candidates,
+        TasteProfile profile,
+        IReadOnlyDictionary<string, double>? learnedWeights,
+        IReadOnlyDictionary<string, DateTime> recentlyRecommended)
     {
-        foreach (var band in bands)
-        {
-            double score = 0;
-
-            if (userGenres.Count > 0 && band.Genres.Count > 0)
-            {
-                var genreMatchCount = band.Genres
-                    .Count(g => userGenres.Any(ug =>
-                        ug.Equals(g, StringComparison.OrdinalIgnoreCase) ||
-                        g.Contains(ug, StringComparison.OrdinalIgnoreCase) ||
-                        ug.Contains(g, StringComparison.OrdinalIgnoreCase)));
-
-                score += genreMatchCount * MusicDiscoveryConstants.GenreMatchScore;
-            }
-
-            if (!string.IsNullOrEmpty(band.Location) && band.Location.Equals(location, StringComparison.OrdinalIgnoreCase))
-            {
-                score += MusicDiscoveryConstants.LocationMatchBonus;
-            }
-
-            score += (1.0 - (band.Listeners / 1000000.0)) * MusicDiscoveryConstants.ListenerScoreFactor;
-
-            foreach (var artist in topArtists)
-            {
-                if (band.SimilarArtists.Any(sa => sa.Equals(artist.Name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    score += MusicDiscoveryConstants.SimilarArtistBonus;
-                    break;
-                }
-            }
-
-            if (band.IsLesserKnown)
-            {
-                score += MusicDiscoveryConstants.UndergroundBandBonus;
-            }
-
-            if (isRegistered)
-            {
-                score += MusicDiscoveryConstants.RegisteredBandBonus;
-                band.IsRegistered = true;
-
-                var random = new Random();
-                if (random.NextDouble() < 0.3 && !_registeredBandDates.ContainsKey(band.Name))
-                {
-                    _registeredBandDates[band.Name] = DateTime.UtcNow.AddDays(-random.Next(1, 29));
-                }
-
-                if (_registeredBandDates.TryGetValue(band.Name, out DateTime registrationDate))
-                {
-                    double daysSinceRegistration = (DateTime.UtcNow - registrationDate).TotalDays;
-                    if (daysSinceRegistration <= 30)
-                    {
-                        score += MusicDiscoveryConstants.NewRegistrationBonus;
-                    }
-                }
-            }
-
-            if (isFromSearch && band.IsLesserKnown)
-            {
-                if (band.Popularity <= 20)
-                {
-                    score += MusicDiscoveryConstants.UndergroundBandBonus * 1.5;
-                }
-                else
-                {
-                    score += MusicDiscoveryConstants.UndergroundBandBonus;
-                }
-
-                if (userGenres.Count > 0 && band.Genres.Count > 0)
-                {
-                    var genreMatchCount = band.Genres
-                        .Count(g => userGenres.Any(ug =>
-                            ug.Equals(g, StringComparison.OrdinalIgnoreCase) ||
-                            g.Contains(ug, StringComparison.OrdinalIgnoreCase) ||
-                            ug.Contains(g, StringComparison.OrdinalIgnoreCase)));
-
-                    score += genreMatchCount * MusicDiscoveryConstants.ExtraGenreMatchScore;
-                }
-
-                if (band.IsNewRelease)
-                {
-                    score += MusicDiscoveryConstants.NewReleaseBonus;
-                }
-
-                if (band.SearchTags?.Contains("hipster") == true)
-                {
-                    score += MusicDiscoveryConstants.HipsterTagBonus;
-                }
-            }
-
-            band.RelevanceScore = Math.Min(score, 1.0);
-        }
-
-        return bands;
-    }
-
-    List<BandModel> IRecommendationScoringService.ApplyDiversityAndExploration(List<BandModel> recommendedBands, ConcurrentDictionary<string, DateTime> previouslyRecommendedBands)
-    {
+        var includeAI = candidates.Any(candidate => candidate.AIConfidence.HasValue);
+        var weights = BuildWeights(learnedWeights, profile.Adventurousness, includeAI);
+        var totalWeight = weights.Values.Sum();
         var now = DateTime.UtcNow;
-        var result = new List<BandModel>();
-        var genreCounters = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        lock (_recommendationLock)
+        foreach (var candidate in candidates)
         {
-            var registeredBands = recommendedBands.Where(b => b.IsRegistered).ToList();
-            var externalBands = recommendedBands.Where(b => !b.IsRegistered).ToList();
+            var factors = ComputeFactors(candidate, profile, includeAI, now);
+            candidate.ScoringFactors = factors;
 
-            // First pass - exclude recently recommended bands unless they're highly relevant
-            var candidateRegisteredBands = registeredBands
-                .Where(b => !previouslyRecommendedBands.ContainsKey(b.Name) ||
-                        b.RelevanceScore > 0.7)
-                .OrderByDescending(b => b.RelevanceScore)
-                .ToList();
+            var score = factors.Sum(factor => factor.Value * weights.GetValueOrDefault(factor.Key)) / totalWeight;
 
-            var candidateExternalBands = externalBands
-                .Where(b => !previouslyRecommendedBands.ContainsKey(b.Name) ||
-                        b.RelevanceScore > 0.8)
-                .OrderByDescending(b => b.RelevanceScore)
-                .ToList();
-
-            // Second pass - calculate diversity scores
-            CalculateDiversityScores(candidateRegisteredBands, genreCounters, now, previouslyRecommendedBands);
-            CalculateDiversityScores(candidateExternalBands, genreCounters, now, previouslyRecommendedBands);
-
-            int minRegisteredBandsCount = (int)Math.Ceiling(MusicDiscoveryConstants.MaxRecommendations * MusicDiscoveryConstants.MinRegisteredBandPercentage);
-            int registeredBandsToInclude = Math.Min(minRegisteredBandsCount, candidateRegisteredBands.Count);
-            int externalBandsToInclude = MusicDiscoveryConstants.MaxRecommendations - registeredBandsToInclude;
-
-            var selectedRegisteredBands = candidateRegisteredBands
-                .OrderByDescending(b => b.DiversityScore)
-                .Take(registeredBandsToInclude)
-                .ToList();
-
-            foreach (var band in selectedRegisteredBands)
+            if (recentlyRecommended.TryGetValue(candidate.NormalizedName, out var lastShown))
             {
-                result.Add(band);
-
-                foreach (var genre in band.Genres)
-                {
-                    if (!genreCounters.TryGetValue(genre, out int value))
-                    {
-                        value = 0;
-                        genreCounters[genre] = value;
-                    }
-                    genreCounters[genre] = ++value;
-                }
+                var elapsed = Math.Clamp((now - lastShown) / CooldownPeriod, 0, 1);
+                score *= 0.5 + (0.5 * elapsed);
             }
 
-            CalculateDiversityScores(candidateExternalBands, genreCounters, now, previouslyRecommendedBands);
+            // A little noise so equally good candidates rotate between visits.
+            score += Random.Shared.NextDouble() * JitterAmplitude * (0.5 + profile.Adventurousness);
 
-            var selectedExternalBands = candidateExternalBands
-                .OrderByDescending(b => b.DiversityScore)
-                .Take(externalBandsToInclude)
-                .ToList();
-
-            foreach (var band in selectedExternalBands)
-            {
-                result.Add(band);
-
-                foreach (var genre in band.Genres)
-                {
-                    if (!genreCounters.ContainsKey(genre))
-                    {
-                        genreCounters[genre] = 0;
-                    }
-                    genreCounters[genre]++;
-                }
-            }
+            candidate.RelevanceScore = Math.Clamp(score, 0, 1);
         }
-
-        return result;
     }
 
-    private static void CalculateDiversityScores(List<BandModel> bands, Dictionary<string, int> genreCounters, DateTime now, ConcurrentDictionary<string, DateTime> previouslyRecommendedBands)
+    List<BandModel> IRecommendationScoringService.SelectDiverse(IReadOnlyList<BandModel> candidates, int count, double diversity, double minRegisteredShare)
     {
-        foreach (var band in bands)
-        {
-            double diversityScore = band.RelevanceScore;
+        var lambda = 1.0 - Math.Clamp(diversity, 0, 1);
+        var pool = candidates.OrderByDescending(c => c.RelevanceScore).ToList();
+        var selected = new List<BandModel>();
 
-            foreach (var genre in band.Genres)
+        if (pool.Count == 0 || count <= 0)
+        {
+            return selected;
+        }
+
+        var genreSets = new Dictionary<BandModel, HashSet<string>>(ReferenceEqualityComparer.Instance);
+        foreach (var candidate in pool)
+        {
+            genreSets[candidate] = MusicTextNormalizer.NormalizeGenres(candidate.Genres).ToHashSet();
+        }
+
+        // Only registered bands that are reasonably relevant count towards the quota.
+        var registeredFloor = pool[0].RelevanceScore * MinRegisteredScoreRatio;
+        var registeredTarget = (int)Math.Ceiling(count * minRegisteredShare);
+        var selectedRegistered = 0;
+
+        while (selected.Count < count && pool.Count > 0)
+        {
+            // Spread evenly: the first slot always goes to the best match, then registered bands fall due at
+            // regular intervals so the quota is met by the end of the list.
+            var registeredDue = selectedRegistered < registeredTarget
+                && selectedRegistered < (double)registeredTarget * selected.Count / count;
+
+            var eligible = registeredDue
+                ? pool.Where(c => c.IsRegistered && c.RelevanceScore >= registeredFloor).ToList()
+                : pool;
+
+            if (eligible.Count == 0)
             {
-                if (genreCounters.TryGetValue(genre, out int count) && count > 0)
+                eligible = pool;
+                registeredTarget = selectedRegistered;
+            }
+
+            BandModel? best = null;
+            var bestValue = double.MinValue;
+
+            foreach (var candidate in eligible)
+            {
+                var redundancy = selected.Count == 0
+                    ? 0
+                    : selected.Max(chosen => Similarity(candidate, chosen, genreSets[candidate], genreSets[chosen]));
+                var value = (lambda * candidate.RelevanceScore) - ((1 - lambda) * redundancy);
+
+                if (value > bestValue)
                 {
-                    diversityScore -= count * MusicDiscoveryConstants.DiversityFactor;
+                    bestValue = value;
+                    best = candidate;
                 }
             }
 
-            if (previouslyRecommendedBands.TryGetValue(band.Name, out DateTime lastRecommended))
+            best!.DiversityScore = Math.Clamp(bestValue, 0, 1);
+            selected.Add(best);
+            pool.Remove(best);
+
+            if (best.IsRegistered)
             {
-                double daysSinceLastRecommended = Math.Max(1, (now - lastRecommended).TotalDays);
-
-                double timeDecayFactor = Math.Min(1.0, daysSinceLastRecommended / MusicDiscoveryConstants.RecommendationCooldownDays);
-                diversityScore *= timeDecayFactor;
+                selectedRegistered++;
             }
-
-            if (band.RelevanceScore < 0.7)
-            {
-                var random = new Random();
-                diversityScore += random.NextDouble() * MusicDiscoveryConstants.ExplorationFactor;
-            }
-
-            band.DiversityScore = Math.Max(0, Math.Min(1.0, diversityScore));
         }
+
+        return selected;
+    }
+
+    internal static Dictionary<string, double> ComputeFactors(BandModel candidate, TasteProfile profile, bool includeAI, DateTime now)
+    {
+        var factors = new Dictionary<string, double>
+        {
+            [RecommendationFactors.GenreMatch] = GenreMatch(candidate.Genres, profile.GenreWeights),
+            [RecommendationFactors.SimilarArtist] = Math.Clamp(candidate.SimilarityMatch, 0, 1),
+            [RecommendationFactors.LocationMatch] = LocationScore(ParsedLocation.Parse(candidate.Location), profile.Location),
+            [RecommendationFactors.Obscurity] = Obscurity(candidate),
+            [RecommendationFactors.RegisteredBand] = candidate.IsRegistered ? 1 : 0,
+            [RecommendationFactors.NewOnPlatform] = NewOnPlatform(candidate.RegisteredAt, now),
+            [RecommendationFactors.UpcomingNearby] = UpcomingNearby(candidate, profile.Location, now),
+            [RecommendationFactors.FanOverlap] = Math.Clamp(candidate.FanOverlapScore, 0, 1),
+            [RecommendationFactors.VectorSimilarity] = candidate.VectorSimilarity is { } similarity ? Math.Clamp((similarity - 0.3) / 0.5, 0, 1) : 0,
+            [RecommendationFactors.NewRelease] = candidate.IsNewRelease ? 1 : 0,
+            [RecommendationFactors.SourceAgreement] = Math.Clamp((candidate.Sources.Count - 1) / 2.0, 0, 1),
+        };
+
+        if (includeAI)
+        {
+            factors[RecommendationFactors.AIConfidence] = candidate.AIConfidence ?? 0.3;
+        }
+
+        return factors;
+    }
+
+    internal static Dictionary<string, double> BuildWeights(IReadOnlyDictionary<string, double>? learnedWeights, double adventurousness, bool includeAI)
+    {
+        var weights = RecommendationFactors.DefaultWeights.Keys
+            .Where(factor => includeAI || factor != RecommendationFactors.AIConfidence)
+            .ToDictionary(factor => factor, factor => RecommendationFactors.GetWeight(learnedWeights, factor));
+
+        // Adventurous users care more about obscurity and less about staying close to their known taste.
+        var familiarity = 1.25 - (0.5 * adventurousness);
+        weights[RecommendationFactors.Obscurity] *= 0.5 + adventurousness;
+        weights[RecommendationFactors.GenreMatch] *= familiarity;
+        weights[RecommendationFactors.SimilarArtist] *= familiarity;
+        weights[RecommendationFactors.VectorSimilarity] *= familiarity;
+
+        return weights;
+    }
+
+    /// <summary>
+    /// For each of the band's genres, the best weighted match among the user's genres; the top three are averaged so
+    /// bands with many tags aren't penalised.
+    /// </summary>
+    internal static double GenreMatch(IReadOnlyList<string> bandGenres, IReadOnlyDictionary<string, double> profileGenres)
+    {
+        if (bandGenres.Count == 0 || profileGenres.Count == 0)
+        {
+            return 0;
+        }
+
+        var best = MusicTextNormalizer.NormalizeGenres(bandGenres)
+            .Select(genre => profileGenres.Max(p => MusicTextNormalizer.GenreSimilarity(genre, p.Key) * p.Value))
+            .OrderByDescending(score => score)
+            .Take(3)
+            .ToList();
+
+        return best.Count == 0 ? 0 : Math.Clamp(best.Average(), 0, 1);
+    }
+
+    internal static double LocationScore(ParsedLocation candidate, ParsedLocation user)
+    {
+        return candidate.MatchAgainst(user) switch
+        {
+            LocationMatch.City => 1.0,
+            LocationMatch.Country => 0.6,
+            _ => 0.0
+        };
+    }
+
+    /// <summary>
+    /// 1 for unknown-to-the-world artists, falling with the log of Last.fm listeners (1k ≈ 0.5, 1M ≈ 0).
+    /// Registered bands count as fully underground; artists Last.fm doesn't know score 0.7.
+    /// </summary>
+    internal static double Obscurity(BandModel candidate)
+    {
+        if (candidate.IsRegistered)
+        {
+            return 1.0;
+        }
+
+        return candidate.Listeners <= 0 ? 0.7 : Math.Clamp(1.0 - (Math.Log10(candidate.Listeners) / 6.0), 0, 1);
+    }
+
+    internal static double NewOnPlatform(DateTime? registeredAt, DateTime now)
+    {
+        if (registeredAt is null)
+        {
+            return 0;
+        }
+
+        var days = (now - registeredAt.Value).TotalDays;
+        return days is < 0 or > 30 ? 0 : 1.0 - (days / 30.0);
+    }
+
+    internal static double UpcomingNearby(BandModel candidate, ParsedLocation userLocation, DateTime now)
+    {
+        if (candidate.NextEventDate is not { } eventDate || eventDate < now)
+        {
+            return 0;
+        }
+
+        return ParsedLocation.Parse(candidate.NextEventLocation).MatchAgainst(userLocation) switch
+        {
+            LocationMatch.City => 1.0,
+            LocationMatch.Country => 0.6,
+            _ => 0.2
+        };
+    }
+
+    /// <summary>
+    /// Genre overlap (Jaccard) between two candidates, plus a bump when both came from the same seed artist.
+    /// </summary>
+    internal static double Similarity(BandModel a, BandModel b, HashSet<string> genresA, HashSet<string> genresB)
+    {
+        var union = genresA.Union(genresB).Count();
+        var jaccard = union == 0 ? 0 : (double)genresA.Intersect(genresB).Count() / union;
+
+        var sameSeed = a.SimilarToArtistName is not null
+            && string.Equals(a.SimilarToArtistName, b.SimilarToArtistName, StringComparison.OrdinalIgnoreCase);
+
+        return Math.Min(1.0, jaccard + (sameSeed ? 0.5 : 0));
     }
 }

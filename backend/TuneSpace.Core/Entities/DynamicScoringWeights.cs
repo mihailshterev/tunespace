@@ -4,13 +4,18 @@ public class DynamicScoringWeights
 {
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
-    public double GenreMatchWeight { get; set; } = 0.3;
-    public double LocationMatchWeight { get; set; } = 0.3;
-    public double ListenerScoreWeight { get; set; } = 0.2;
-    public double SimilarArtistWeight { get; set; } = 0.2;
-    public double UndergroundBandWeight { get; set; } = 0.25;
-    public double NewReleaseWeight { get; set; } = 0.2;
-    public double RegisteredBandWeight { get; set; } = 0.5;
+
+    /// <summary>
+    /// Learned weight per scoring factor (see <c>RecommendationFactors</c>). Factors missing here use the defaults.
+    /// </summary>
+    public Dictionary<string, double> FactorWeights { get; set; } = [];
+
+    /// <summary>0 = familiar, 1 = adventurous. Set by the user or learned from feedback.</summary>
+    public double Adventurousness { get; set; } = 0.5;
+
+    /// <summary>True once the user picked an adventurousness themselves; learning then leaves it alone.</summary>
+    public bool AdventurousnessSetByUser { get; set; }
+
     public double ExplorationFactor { get; set; } = 0.1;
     public double DiversityFactor { get; set; } = 0.15;
     public double LearningRate { get; set; } = 0.01;

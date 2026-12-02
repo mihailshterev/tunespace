@@ -1,22 +1,24 @@
+using System.Text.Json;
+
 namespace TuneSpace.Core.Interfaces.IClients;
 
 /// <summary>
-/// Provides methods for interacting with the Ollama AI service for music recommendations.
+/// Client for the local Ollama server: text generation with structured (JSON schema) output, and embeddings.
 /// </summary>
 public interface IOllamaClient
 {
-    /// <summary>
-    /// Sends a prompt to the Ollama service to generate music recommendations based on location and genres.
-    /// </summary>
-    /// <param name="location">The geographical location to consider for music recommendations.</param>
-    /// <param name="genres">A list of music genres to include in the recommendation criteria.</param>
-    /// <returns>A string containing the AI-generated music recommendations.</returns>
-    Task<string> Prompt(string location, List<string> genres);
+    /// <summary>The configured embedding model.</summary>
+    string EmbeddingModel { get; }
 
     /// <summary>
-    /// Sends an enhanced prompt to the Ollama service for RAG-based music recommendations.
+    /// Generates a response constrained to <paramref name="jsonSchema"/> and returns the JSON document,
+    /// or null when the server or model is unavailable.
     /// </summary>
-    /// <param name="enhancedPrompt">The full enhanced prompt with context from vector search and user preferences.</param>
-    /// <returns>A string containing the AI-generated music recommendations.</returns>
-    Task<string> PromptWithContext(string enhancedPrompt);
+    Task<JsonDocument?> GenerateJsonAsync(string prompt, object jsonSchema, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Embeds the inputs with the configured embedding model. Returns null when the server or model is unavailable.
+    /// The inputs should already carry the model's task prompt (see <c>IEmbeddingService</c>).
+    /// </summary>
+    Task<IReadOnlyList<float[]>?> EmbedAsync(IReadOnlyList<string> inputs, CancellationToken cancellationToken = default);
 }

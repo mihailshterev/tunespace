@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import useAuth from "@/shared/auth/hooks/useAuth";
 import { ENDPOINTS } from "@/shared/utils/constants";
 import httpClient from "@/shared/api/http-client";
@@ -12,7 +12,15 @@ function SpotifyCallbackContent() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // An authorization code can be exchanged only once, but StrictMode (and re-renders) run effects again.
+  const hasStarted = useRef(false);
+
   useEffect(() => {
+    if (hasStarted.current) {
+      return;
+    }
+    hasStarted.current = true;
+
     const handleSpotifyCallback = async () => {
       try {
         const code = searchParams.get("code");
@@ -54,7 +62,9 @@ function SpotifyCallbackContent() {
       } catch (error: any) {
         console.error("Spotify OAuth error:", error);
         setError(
-          error.message || "An error occurred during Spotify authentication"
+          typeof error.response?.data === "string" && error.response.data
+            ? error.response.data
+            : "An error occurred during Spotify authentication"
         );
         setLoading(false);
       }

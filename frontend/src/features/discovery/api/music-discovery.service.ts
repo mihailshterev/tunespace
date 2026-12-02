@@ -1,99 +1,100 @@
 import httpClient from "@/shared/api/http-client";
 import { BASE_URL } from "@/shared/utils/constants";
 import type {
+  AudienceInsights,
   RecommendationFeedback,
-  BatchRecommendationFeedback,
-  EnhancedRecommendationsResponse,
+  DiscoverySettings,
+  RecommendationsResponse,
   RecommendationFeedbackResponse,
-  BatchRecommendationFeedbackResponse,
   UserLocation,
   UserPreferences,
 } from "@/features/discovery/types";
 
 const baseUrl = `${BASE_URL}/MusicDiscovery`;
 
+/** What the user asked for on the discovery page. */
+export interface RecommendationQuery {
+  /** Explicit preferences; when absent the server relies on the taste profile. */
+  preferences?: UserPreferences | null;
+  /** 0 = familiar, 1 = adventurous. Omit to use the saved value. */
+  adventurousness?: number;
+  includeKnownArtists?: boolean;
+  useLocation?: boolean;
+  /** Rerank and explain with the AI model (slower). */
+  enhanced?: boolean;
+}
+
 export const getRecommendations = async (
-  genres?: string[],
-  location?: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): Promise<any[]> => {
-  let url = `${baseUrl}/recommendations`;
+  query: RecommendationQuery,
+): Promise<RecommendationsResponse> => {
+  const path = query.enhanced
+    ? "recommendations/enhanced"
+    : "recommendations";
+
+  if (query.preferences && query.preferences.genres.length > 0) {
+    const response = await httpClient.post(`${baseUrl}/${path}/preferences`, {
+      ...query.preferences,
+      adventurousness: query.adventurousness,
+      includeKnownArtists: query.includeKnownArtists ?? false,
+      useLocation: query.useLocation ?? true,
+    });
+    return response.data;
+  }
+
   const params = new URLSearchParams();
-
-  if (genres && genres.length > 0) {
-    params.append("genres", genres.join(","));
+  if (query.adventurousness !== undefined) {
+    params.append("adventurousness", query.adventurousness.toString());
+  }
+  if (query.includeKnownArtists) {
+    params.append("includeKnown", "true");
+  }
+  if (query.useLocation === false) {
+    params.append("useLocation", "false");
   }
 
-  if (location) {
-    params.append("location", location);
-  }
-
-  if (params.toString()) {
-    url += `?${params.toString()}`;
-  }
-
-  const response = await httpClient.get(url);
-  return response.data;
-};
-
-export const getEnhancedRecommendations = async (
-  genres?: string[],
-  location?: string
-): Promise<EnhancedRecommendationsResponse> => {
-  let url = `${baseUrl}/recommendations/enhanced`;
-  const params = new URLSearchParams();
-
-  if (genres && genres.length > 0) {
-    params.append("genres", genres.join(","));
-  }
-
-  if (location) {
-    params.append("location", location);
-  }
-
-  if (params.toString()) {
-    url += `?${params.toString()}`;
-  }
-
-  const response = await httpClient.get(url);
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  const response = await httpClient.get(`${baseUrl}/${path}${suffix}`);
   return response.data;
 };
 
 export const trackRecommendationFeedback = async (
-  feedback: RecommendationFeedback
+  feedback: RecommendationFeedback,
 ): Promise<RecommendationFeedbackResponse> => {
   const response = await httpClient.post(`${baseUrl}/feedback`, feedback);
   return response.data;
 };
 
-export const trackBatchRecommendationFeedback = async (
-  batchFeedback: BatchRecommendationFeedback
-): Promise<BatchRecommendationFeedbackResponse> => {
-  const response = await httpClient.post(
-    `${baseUrl}/feedback/batch`,
-    batchFeedback
-  );
+export const getDiscoverySettings = async (): Promise<DiscoverySettings> => {
+  const response = await httpClient.get(`${baseUrl}/settings`);
   return response.data;
 };
 
-export const getRecommendationsByPreferences = async (
-  preferences: UserPreferences
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): Promise<any> => {
-  const response = await httpClient.post(
-    `${baseUrl}/recommendations/preferences`,
-    preferences
-  );
+export const setAdventurousness = async (
+  adventurousness: number,
+): Promise<void> => {
+  await httpClient.put(`${baseUrl}/settings/adventurousness`, {
+    adventurousness,
+  });
+};
+
+/** Links a public Last.fm account. Rejects with a 404 when the user doesn't exist. */
+export const linkLastFm = async (
+  username: string,
+): Promise<{ lastFmUsername: string }> => {
+  const response = await httpClient.put(`${baseUrl}/settings/lastfm`, {
+    username,
+  });
   return response.data;
 };
 
-export const getEnhancedRecommendationsByPreferences = async (
-  preferences: UserPreferences
-): Promise<EnhancedRecommendationsResponse> => {
-  const response = await httpClient.post(
-    `${baseUrl}/recommendations/enhanced/preferences`,
-    preferences
-  );
+export const unlinkLastFm = async (): Promise<void> => {
+  await httpClient.delete(`${baseUrl}/settings/lastfm`);
+};
+
+export const getBandAudience = async (
+  bandId: string,
+): Promise<AudienceInsights> => {
+  const response = await httpClient.get(`${baseUrl}/bands/${bandId}/audience`);
   return response.data;
 };
 

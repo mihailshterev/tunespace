@@ -20,6 +20,31 @@
 
 </div>
 
+## Current Limitations
+
+> [!WARNING]
+> Two of TuneSpace's main data sources restricted their APIs in 2026, so music discovery currently works with
+> reduced capabilities. Recommendations still come from bands on TuneSpace, the local scene (MusicBrainz, Bandcamp),
+> fans-also-follow and semantic search, but some personalization and underground discovery features are limited or
+> off until replacements are in place.
+
+### Spotify API Limitations
+
+> [!NOTE]
+> In February 2026 Spotify introduced significant restrictions on its Web API for apps in Development Mode, which
+> TuneSpace uses. As a result, some Spotify-related functionality is limited. See Spotify's
+> [migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
+> for details.
+
+### Last.fm API Limitations
+
+> [!NOTE]
+> Since 1 December 2026 Last.fm only allows API access for keys whose owner has a Last.fm Pro subscription
+> ([announcement](https://support.last.fm/t/api-keys-will-require-pro-from-1st-december/121030)). Last.fm is
+> therefore switched off by default, and the features that depend on it (similar artists, tag charts, listener
+> counts, Last.fm account linking and AI suggestions) are unavailable. The integration is kept: set
+> `LastFm:Enabled` to `true` with a Pro-backed key to turn it back on.
+
 ## What is TuneSpace?
 
 A comprehensive music discovery platform designed to connect **independent underground artists** with **listeners seeking fresh, undiscovered talent**. TuneSpace bridges the gap between emerging musicians and music enthusiasts through intelligent discovery algorithms and vibrant community features.
@@ -42,18 +67,19 @@ A comprehensive music discovery platform designed to connect **independent under
 
 ### Intelligent Music Discovery
 
-- **AI-Powered Recommendations**: Advanced recommendation engine using multiple algorithms:
-  - Standard RAG (Retrieval Augmented Generation) AI
-  - Enhanced AI with adaptive learning
-  - Collaborative filtering based on user similarity
-  - Location-based discovery
-- **Multi-Source Discovery**: Integrates with:
-  - Spotify API
-  - Bandcamp API
-  - MusicBrainz
-  - Last.fm
-- **Hipster & Underground Search**: Specialized algorithms to find emerging and lesser-known artists
-- **Genre Analysis**: Automatic genre enrichment based on listening history
+- **Taste profile from any source**: Spotify, bands you follow, your feedback and the genres you pick, plus a linked
+  Last.fm account when Last.fm is enabled. Spotify is optional.
+- **Multi-Source Discovery**: MusicBrainz and Bandcamp for your local scene, Bandcamp new releases, "fans also follow"
+  collaborative filtering, semantic search with EmbeddingGemma 2, and bands on TuneSpace. Last.fm similar artists and
+  tag charts are supported too (Last.fm is currently off, see [Last.fm API Limitations](#lastfm-api-limitations))
+- **Underground by design**: a discovery slider lets you choose between familiar and deep-underground picks, and
+  mainstream artists are filtered out by listener counts when Last.fm is enabled
+- **Local first**: bands from your city or country, and bands with upcoming shows near you, are boosted
+- **Explained recommendations**: every pick says why ("Similar to …", "Local to Sofia", "Playing Sofia on 12 Dec")
+- **AI curation**: an optional Gemma 4 pass reranks and explains the list. With Last.fm enabled it also suggests a
+  few artists, each verified against Last.fm so invented names never reach you
+- **Learns from you**: likes, "not for me", clicks, plays and follows adjust your personal scoring weights
+- **Find your audience**: anonymous insights for bands about who their music reaches
 
 ### Spotify Integration
 
@@ -61,14 +87,6 @@ A comprehensive music discovery platform designed to connect **independent under
 - **Listening History Analysis**: Analyze recently played tracks, followed artists, and top artists
 - **Personalized Recommendations**: Leverage Spotify data for enhanced personalization
 - **Profile Synchronization**: Import Spotify profile data and listening statistics
-
-### Spotify API Limitations
-
-> [!NOTE]
-> In February 2026 Spotify introduced significant restrictions on its Web API for apps in Development Mode, which
-> TuneSpace uses. As a result, some Spotify-related functionality is limited. See Spotify's
-> [migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
-> for details.
 
 ### Social & Community Features
 
@@ -125,7 +143,8 @@ A comprehensive music discovery platform designed to connect **independent under
 - **Spotify Web API**: Artist data, user listening history, and authentication
 - **Bandcamp API**: Underground artist discovery
 - **MusicBrainz API**: Comprehensive music metadata
-- **Last.fm API**: Similar artists and enhanced metadata
+- **Last.fm API**: Similar artists, tag charts, listener counts and linked listening histories (Last.fm is currently off, see [Last.fm API Limitations](#lastfm-api-limitations))
+- **Ollama**: Gemma 4 E2B for AI curation and EmbeddingGemma 2 for semantic search, both running locally
 - **Countries API**: Location data for geographical features
 
 ## Project Structure
@@ -170,7 +189,9 @@ and the Vite frontend, and opens the Aspire dashboard with their logs, traces an
    ```
 
 The API is served at http://localhost:5053 (Swagger at `/swagger`) and the frontend at http://localhost:5173.
-Postgres data and the Ollama model (`gemma3:1b`, pulled on the first run) are kept in Docker volumes between runs.
+Postgres data and the Ollama models (`gemma4:e2b` and `embeddinggemma-2:740m`, pulled on the first run) are kept in
+Docker volumes between runs. Recommendations work while the models download; the AI-curated list and semantic search
+switch on once they're ready, and a background job embeds all artists then.
 Ollama runs on the CPU by default; with an NVIDIA GPU and the NVIDIA container toolkit, enable it with
 `dotnet user-secrets set "Ollama:UseGpu" "true" --project backend/TuneSpace.AppHost`.
 
@@ -226,40 +247,49 @@ To run the pieces separately instead, follow the steps below.
 
 ## Core Discovery Algorithm
 
-TuneSpace employs a sophisticated multi-stage recommendation engine:
+The engine lives in `MusicDiscoveryService` and runs in six steps:
 
-### 1. Data Collection
+### 1. Taste Profile
 
-- Spotify listening history (recently played, followed artists, top artists)
-- User location and preferences
-- Genre analysis and enrichment
+Weighted seed artists and genres merged from every available signal: Spotify (top 50 artists over ~6 months,
+follows, recent plays), a linked Last.fm account (when enabled), followed TuneSpace bands, past likes, learned genre
+preferences and genres picked on the page. Artists you already know are remembered so they aren't recommended back; artists you
+rejected never come back.
 
-### 2. Multi-Source Aggregation
+### 2. Candidates
 
-- **Local Artists**: MusicBrainz + Bandcamp by location
-- **Registered Bands**: Internal database with enhanced metadata
-- **Underground Discovery**: Spotify search with specialized queries
-- **AI Recommendations**: RAG or Enhanced AI with confidence scoring
-- **Collaborative Filtering**: User similarity matching
+| Source           | What it finds                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| TuneSpace        | Registered bands you don't follow yet, with their next show                                        |
+| Fans also follow | Bands followed by fans of your bands; artists liked by listeners who liked what you liked          |
+| Similar artists  | Last.fm similar artists for your strongest seeds, with their similarity (off while Last.fm is off) |
+| Local scene      | Active artists from your city or country (MusicBrainz, Bandcamp)                                   |
+| Underground      | Bandcamp new releases in your genres, plus deeper pages of Last.fm tag charts when Last.fm is on   |
+| Similar sound    | Nearest artists to your taste in EmbeddingGemma 2 vector space (pgvector)                          |
 
-### 3. Data Enrichment
+### 3. Enrichment and Filtering
 
-- Last.fm integration for similar artists and metadata
-- Genre classification and expansion
-- Listener-count (Last.fm) and relevance scoring
+Candidates found by several sources are merged. With Last.fm enabled, external artists are enriched with listener
+counts and tags, and anything above the underground limit (250k listeners, down to 50k for adventurous users) is
+dropped.
 
-### 4. Adaptive Scoring
+### 4. Scoring
 
-- Machine learning-based scoring with user feedback
-- Confidence boosting for high-quality matches
-- Location-based relevance adjustments
-- Diversity algorithms to prevent echo chambers
+Every candidate is scored on the same features, each 0-1: genre match, similarity to your artists, location,
+obscurity, being on TuneSpace, being new on TuneSpace, an upcoming show nearby, fan overlap, semantic similarity, new
+release and agreement between sources. The score is a weighted average with per-user weights learned from feedback;
+the discovery slider shifts weight between familiarity and obscurity. Recently shown artists are damped for a week.
 
-### 5. Final Processing
+### 5. AI Curation (optional)
 
-- Deduplication and cooldown management
-- Relevance ranking and recommendation limits
-- Real-time caching for performance
+Gemma 4 E2B reranks and explains the top candidates with structured (JSON schema) output. With Last.fm enabled it
+may also suggest a few extra artists, which only survive if Last.fm knows them and they're underground enough.
+
+### 6. Selection and Learning
+
+A maximal-marginal-relevance pass keeps the list varied and spreads TuneSpace bands through it (about 30%). Every
+recommendation shown is logged with its features; likes, "not for me", clicks, plays and follows update the weights
+of the features that produced it. Results are cached for 20 minutes.
 
 ## Database Schema
 
