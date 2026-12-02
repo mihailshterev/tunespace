@@ -455,9 +455,14 @@ internal class CollaborativeFilteringService(
         var genreCount = behavior.TopGenres.Count;
         score += Math.Min(1.0, genreCount / 10.0) * 0.4;
 
-        if (topArtists.Count != 0)
+        var knownPopularities = topArtists.Take(20)
+            .Where(a => a.Popularity.HasValue)
+            .Select(a => a.Popularity!.Value)
+            .ToList();
+
+        if (knownPopularities.Count != 0)
         {
-            var averagePopularity = topArtists.Take(20).Average(a => a.Popularity);
+            var averagePopularity = knownPopularities.Average();
             score += (1.0 - (averagePopularity / 100.0)) * 0.6;
         }
         else

@@ -16,6 +16,10 @@ public static class MusicDiscoveryConstants
     public const int MaxPopularityForUnderground = 30;
     public const int UndergroundArtistsToFetch = 25;
     public const int UndergroundListenersThreshold = 10000;
+    public const int MaxLastFmListenersForUnderground = 100000;
+    public const int SpotifySearchPageSize = 10;
+    public const int MaxSpotifySearchOffset = 50;
+    public const double UnknownPopularity = 50;
 
     public const double GenreMatchScore = 0.3;
     public const double LocationMatchBonus = 0.3;

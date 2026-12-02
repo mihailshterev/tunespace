@@ -131,19 +131,23 @@ const ExternalArtistModal = ({
             <div className="flex-1">
               <h3 className="text-2xl font-bold mb-2">{selectedArtist.name}</h3>
               <div className="flex items-center gap-4 mb-3">
-                <div className="flex items-center gap-1">
-                  <Users className="w-4 h-4 text-gray-500" />
-                  <span className="text-sm text-gray-600">
-                    {formatFollowerCount(selectedArtist.followers.total)}{" "}
-                    followers
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Star className="w-4 h-4 text-yellow-500" />
-                  <span className="text-sm text-gray-600">
-                    {selectedArtist.popularity}/100 popularity
-                  </span>
-                </div>
+                {selectedArtist.followers?.total != null && (
+                  <div className="flex items-center gap-1">
+                    <Users className="w-4 h-4 text-gray-500" />
+                    <span className="text-sm text-gray-600">
+                      {formatFollowerCount(selectedArtist.followers.total)}{" "}
+                      followers
+                    </span>
+                  </div>
+                )}
+                {selectedArtist.popularity != null && (
+                  <div className="flex items-center gap-1">
+                    <Star className="w-4 h-4 text-yellow-500" />
+                    <span className="text-sm text-gray-600">
+                      {selectedArtist.popularity}/100 popularity
+                    </span>
+                  </div>
+                )}
               </div>
               {selectedArtist.genres?.length > 0 && (
                 <div className="flex flex-wrap gap-1 mb-4">
@@ -211,12 +215,14 @@ const ExternalArtistModal = ({
               >
                 <h4 className="font-medium">{artist.name}</h4>
                 <div className="flex items-center gap-2 text-sm text-gray-500">
-                  <span>
-                    {formatFollowerCount(artist.followers.total)} followers
-                  </span>
+                  {artist.followers?.total != null && (
+                    <span>
+                      {formatFollowerCount(artist.followers.total)} followers
+                    </span>
+                  )}
                   {artist.genres?.[0] && (
                     <>
-                      <span>•</span>
+                      {artist.followers?.total != null && <span>•</span>}
                       <span>{artist.genres[0]}</span>
                     </>
                   )}

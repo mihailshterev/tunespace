@@ -9,13 +9,13 @@ namespace TuneSpace.Core.Interfaces.IServices;
 public interface IArtistDiscoveryService
 {
     /// <summary>
-    /// Retrieves detailed information about multiple artists in batches to avoid API rate limits.
+    /// Retrieves detailed information about multiple artists, one request per uncached artist.
+    /// Artists that fail to load are skipped.
     /// </summary>
     /// <param name="token">Spotify access token.</param>
     /// <param name="artistIds">List of Spotify artist IDs to retrieve.</param>
-    /// <param name="batchSize">Maximum number of artists to request in a single API call. Default is 50.</param>
     /// <returns>A list of artist details from Spotify.</returns>
-    Task<List<SpotifyArtistDTO>?> GetArtistDetailsInBatchesAsync(string token, List<string> artistIds, int batchSize = 50);
+    Task<List<SpotifyArtistDTO>> GetArtistDetailsAsync(string token, List<string> artistIds);
 
     /// <summary>
     /// Searches for artists matching specific genre criteria using a query template.

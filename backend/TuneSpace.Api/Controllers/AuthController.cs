@@ -388,7 +388,6 @@ public class AuthController(
             await _authService.ConnectExternalAccountAsync(
                 userId,
                 response.Id,
-                response.Email,
                 spotifyProfile.Username,
                 ExternalProviders.Spotify,
                 spotifyProfile.ProfilePicture

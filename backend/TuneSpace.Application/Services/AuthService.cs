@@ -28,6 +28,8 @@ internal partial class AuthService(
     private readonly UserManager<User> _userManager = userManager;
     private readonly EmailOptions _emailOptions = emailOptions.Value;
 
+    private const int MaxUsernameLength = 32;
+
     async Task IAuthService.RegisterAsync(string name, string email, string password, Roles role)
     {
         if (await _userRepository.GetUserByNameAsync(name) is not null)
@@ -92,13 +94,14 @@ internal partial class AuthService(
         return new LoginResponse(user.Id.ToString(), user.UserName, user.Role.ToString(), accessToken, refreshToken);
     }
 
-    async Task<LoginResponse> IAuthService.ExternalLoginAsync(string externalId, string email, string displayName, string provider, string? profilePictureUrl)
+    async Task<LoginResponse> IAuthService.ExternalLoginAsync(string externalId, string? email, string displayName, string provider, string? profilePictureUrl)
     {
         var user = await _userRepository.GetUserByExternalIdAsync(externalId, provider);
+        var hasEmail = !string.IsNullOrWhiteSpace(email);
 
         if (user is null)
         {
-            user = await _userRepository.GetUserByEmailAsync(email);
+            user = hasEmail ? await _userRepository.GetUserByEmailAsync(email!) : null;
 
             if (user is not null)
             {
@@ -109,12 +112,11 @@ internal partial class AuthService(
             }
             else
             {
-                var sanitizedUsername = SanitizeUsername(displayName);
                 user = new User
                 {
-                    UserName = sanitizedUsername,
-                    Email = email,
-                    EmailConfirmed = true,
+                    UserName = await GetAvailableUsernameAsync(displayName),
+                    Email = hasEmail ? email : null,
+                    EmailConfirmed = hasEmail,
                     Role = Roles.Listener,
                     SpotifyId = externalId,
                     ExternalProvider = provider,
@@ -152,7 +154,7 @@ internal partial class AuthService(
         return new LoginResponse(user.Id.ToString(), user.UserName, user.Role.ToString(), accessToken, refreshToken);
     }
 
-    async Task<bool> IAuthService.ConnectExternalAccountAsync(string userId, string externalId, string email, string displayName, string provider, string? profilePictureUrl)
+    async Task<bool> IAuthService.ConnectExternalAccountAsync(string userId, string externalId, string displayName, string provider, string? profilePictureUrl)
     {
         var existingUser = await _userRepository.GetUserByExternalIdAsync(externalId, provider);
         if (existingUser is not null)
@@ -198,16 +200,47 @@ internal partial class AuthService(
         return _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password) is PasswordVerificationResult.Success;
     }
 
+    private async Task<string> GetAvailableUsernameAsync(string displayName)
+    {
+        var baseName = SanitizeUsername(displayName);
+        var candidate = baseName;
+
+        for (var attempt = 0; await _userRepository.GetUserByNameAsync(candidate) is not null; attempt++)
+        {
+            if (attempt >= 5)
+            {
+                return GenerateUsername();
+            }
+
+            var suffix = Random.Shared.Next(1000, 10000).ToString();
+            var prefixLength = Math.Min(baseName.Length, MaxUsernameLength - suffix.Length);
+            candidate = string.Concat(baseName.AsSpan(0, prefixLength), suffix);
+        }
+
+        return candidate;
+    }
+
     private static string SanitizeUsername(string username)
     {
         if (string.IsNullOrWhiteSpace(username))
         {
-            return string.Concat("user", Guid.NewGuid().ToString("N").AsSpan(0, 8));
+            return GenerateUsername();
         }
 
+        // Identity only accepts ASCII letters, digits and a few symbols in usernames by default.
         var sanitized = SanitizeRegex().Replace(username, "_");
 
-        return sanitized.Length > 32 ? sanitized[..32] : sanitized;
+        if (!sanitized.Any(char.IsAsciiLetterOrDigit))
+        {
+            return GenerateUsername();
+        }
+
+        return sanitized.Length > MaxUsernameLength ? sanitized[..MaxUsernameLength] : sanitized;
+    }
+
+    private static string GenerateUsername()
+    {
+        return string.Concat("user", Guid.NewGuid().ToString("N").AsSpan(0, 8));
     }
 
     private static void EnsureNotSuspended(User user)
@@ -218,7 +251,7 @@ internal partial class AuthService(
         }
     }
 
-    [GeneratedRegex(@"[^\w\d]")]
+    [GeneratedRegex(@"[^a-zA-Z0-9_]")]
     private static partial Regex SanitizeRegex();
 
     async Task<bool> IAuthService.ConfirmEmailAsync(string userId, string token)

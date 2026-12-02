@@ -196,12 +196,15 @@ const HomeDashboard = () => {
               </CardHeader>
               <CardContent>
                 <>
-                  <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 transition-colors duration-300">
-                    {spotifyProfileData?.profile?.followerCount || 0}
+                  <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 transition-colors duration-300 truncate">
+                    {spotifyProfileData?.profile?.followerCount ??
+                      spotifyProfileData?.profile?.username ??
+                      "Connected"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {spotifyProfileData?.profile?.spotifyPlan || "Free"} •
-                    followers
+                    {spotifyProfileData?.profile?.followerCount != null
+                      ? `${spotifyProfileData.profile.spotifyPlan ?? "Spotify"} • followers`
+                      : "Spotify account connected"}
                   </p>
                 </>
               </CardContent>

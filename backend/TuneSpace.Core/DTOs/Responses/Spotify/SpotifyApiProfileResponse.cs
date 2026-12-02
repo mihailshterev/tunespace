@@ -14,13 +14,13 @@ public class SpotifyApiProfileResponse
     public List<SpotifyImageDTO> Images { get; set; } = [];
 
     [JsonPropertyName("followers")]
-    public Followers Followers { get; set; } = new();
+    public Followers? Followers { get; set; }
 
     [JsonPropertyName("product")]
-    public string Product { get; set; } = string.Empty;
+    public string? Product { get; set; }
 
     [JsonPropertyName("email")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email { get; set; }
 }
 
 public class Followers

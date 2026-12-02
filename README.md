@@ -62,6 +62,14 @@ A comprehensive music discovery platform designed to connect **independent under
 - **Personalized Recommendations**: Leverage Spotify data for enhanced personalization
 - **Profile Synchronization**: Import Spotify profile data and listening statistics
 
+### Spotify API Limitations
+
+> [!NOTE]
+> In February 2026 Spotify introduced significant restrictions on its Web API for apps in Development Mode, which
+> TuneSpace uses. As a result, some Spotify-related functionality is limited. See Spotify's
+> [migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
+> for details.
+
 ### Social & Community Features
 
 - **Forums System**:
@@ -147,7 +155,7 @@ TuneSpace/
 
 - **Backend**: .NET 10 SDK, PostgreSQL
 - **Frontend**: Node.js 24+, pnpm
-- **External APIs**: Spotify Developer Account
+- **External APIs**: Spotify Developer Account owned by a Spotify Premium user (see [Spotify API Limitations](#spotify-api-limitations))
 
 ### Run Everything with Aspire
 
@@ -188,6 +196,8 @@ To run the pieces separately instead, follow the steps below.
    dotnet user-secrets set "Spotify:ClientId" "your-client-id"
    dotnet user-secrets set "Spotify:ClientSecret" "your-client-secret"
    ```
+   In the Spotify Developer Dashboard, add `http://127.0.0.1:5053/api/Spotify/callback` as a redirect URI, and add
+   every Spotify account that should be able to log in (up to five) under _User Management_.
 6. Start the API:
    ```bash
    dotnet run --project TuneSpace.Api
@@ -236,7 +246,7 @@ TuneSpace employs a sophisticated multi-stage recommendation engine:
 
 - Last.fm integration for similar artists and metadata
 - Genre classification and expansion
-- Popularity and relevance scoring
+- Listener-count (Last.fm) and relevance scoring
 
 ### 4. Adaptive Scoring
 

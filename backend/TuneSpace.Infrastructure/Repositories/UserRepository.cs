@@ -54,10 +54,13 @@ internal class UserRepository(UserManager<User> userManager) : IUserRepository
     async Task IUserRepository.InsertExternalUserAsync(User user)
     {
         var result = await _userManager.CreateAsync(user);
-        if (result.Succeeded)
+        if (!result.Succeeded)
         {
-            await _userManager.AddToRoleAsync(user, user.Role.ToString());
+            throw new InvalidOperationException(
+                $"Failed to create external user: {string.Join("; ", result.Errors.Select(e => e.Description))}");
         }
+
+        await _userManager.AddToRoleAsync(user, user.Role.ToString());
     }
 
     async Task IUserRepository.UpdateUserAsync(User user)

@@ -25,45 +25,33 @@ internal class ArtistDiscoveryService(
     private readonly ILogger<ArtistDiscoveryService> _logger = logger;
     private readonly IApiThrottler _apiThrottler = apiThrottler;
 
-    async Task<List<SpotifyArtistDTO>?> IArtistDiscoveryService.GetArtistDetailsInBatchesAsync(string token, List<string> artistIds, int batchSize)
+    async Task<List<SpotifyArtistDTO>> IArtistDiscoveryService.GetArtistDetailsAsync(string token, List<string> artistIds)
     {
         var result = new List<SpotifyArtistDTO>();
-        if (artistIds.Count == 0)
-        {
-            return result;
-        }
 
-        string cacheKey = $"artist-details:{string.Join(",", artistIds)}";
-        if (_cachingService.TryGetCachedItem(cacheKey, out List<SpotifyArtistDTO>? cachedArtists))
+        // Spotify removed the batch "Get Several Artists" endpoint for Development Mode apps,
+        // so each artist is fetched individually and cached per ID to conserve the shared quota.
+        foreach (var artistId in artistIds.Distinct())
         {
-            return cachedArtists;
-        }
-
-        for (int i = 0; i < artistIds.Count; i += batchSize)
-        {
-            var batch = artistIds.Skip(i).Take(batchSize).ToList();
-            if (batch.Count == 0)
+            var cacheKey = $"spotify-artist:{artistId}";
+            if (_cachingService.TryGetCachedItem(cacheKey, out SpotifyArtistDTO? cachedArtist) && cachedArtist is not null)
             {
+                result.Add(cachedArtist);
                 continue;
             }
 
             try
             {
-                var artistIdsParam = string.Join(",", batch);
-                var artists = await _apiThrottler.ThrottledApiCall(() => _spotifyService.GetSeveralArtistsAsync(token, artistIdsParam));
-
-                if (artists != null)
-                {
-                    result.AddRange(artists);
-                }
+                var artist = await _apiThrottler.ThrottledApiCall(() => _spotifyService.GetArtistAsync(token, artistId));
+                _cachingService.CacheItem(cacheKey, artist, TimeSpan.FromHours(24));
+                result.Add(artist);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving artist details batch");
+                _logger.LogError(ex, "Error retrieving details for Spotify artist {ArtistId}", artistId);
             }
         }
 
-        _cachingService.CacheItem(cacheKey, result, TimeSpan.FromHours(6));
         return result;
     }
 
@@ -83,8 +71,8 @@ internal class ArtistDiscoveryService(
                     var genreQuery = BuildSingleGenreQuery(queryTemplate, genre);
                     var allArtistDetails = new List<SpotifyArtistDTO>();
                     var offset = 0;
-                    const int pageSize = 50;
-                    const int maxPages = 3;
+                    const int pageSize = MusicDiscoveryConstants.SpotifySearchPageSize;
+                    const int maxPages = 5;
 
                     for (int page = 0; page < maxPages; page++)
                     {
@@ -97,8 +85,7 @@ internal class ArtistDiscoveryService(
                             break;
                         }
 
-                        allArtistDetails.AddRange([.. artistSearchResponse.Artists.Items
-                            .Where(artist => artist.Popularity <= MusicDiscoveryConstants.MaxPopularityForUnderground)]);
+                        allArtistDetails.AddRange([.. artistSearchResponse.Artists.Items.Where(IsPotentiallyUnderground)]);
 
                         if (allArtistDetails.Count >= MusicDiscoveryConstants.UndergroundArtistsToFetch || artistSearchResponse.Artists.Next == null)
                         {
@@ -117,9 +104,7 @@ internal class ArtistDiscoveryService(
 
                     var artistAlbums = new Dictionary<string, SpotifyAlbumDTO>();
 
-                    var undergroundArtists = artistDetails?
-                        .Where(artist => artist.Popularity <= MusicDiscoveryConstants.MaxPopularityForUnderground)
-                        .ToList() ?? [];
+                    var undergroundArtists = artistDetails;
 
                     var genreResults = new List<BandModel>();
                     foreach (var artist in undergroundArtists)
@@ -207,10 +192,10 @@ internal class ArtistDiscoveryService(
                 {
                     var genreResults = new List<BandModel>();
                     var offset = 0;
-                    const int batchSize = 50;
+                    const int batchSize = MusicDiscoveryConstants.SpotifySearchPageSize;
                     var targetPerGenre = Math.Max(1, limit / genres.Count);
 
-                    while (genreResults.Count < targetPerGenre && offset < 200) // Max 200 to avoid endless pagination
+                    while (genreResults.Count < targetPerGenre && offset < MusicDiscoveryConstants.MaxSpotifySearchOffset) // Each page costs up to 10 artist lookups
                     {
                         var hipsterQuery = $"genre:\"{genre}\" tag:hipster";
                         var searchResponse = await _apiThrottler.ThrottledApiCall(() =>
@@ -228,8 +213,8 @@ internal class ArtistDiscoveryService(
                             .Distinct()
                             .ToList();
 
-                        var artistDetails = await ((IArtistDiscoveryService)this).GetArtistDetailsInBatchesAsync(token, artistIds);
-                        if (artistDetails == null || artistDetails.Count == 0)
+                        var artistDetails = await ((IArtistDiscoveryService)this).GetArtistDetailsAsync(token, artistIds);
+                        if (artistDetails.Count == 0)
                         {
                             offset += batchSize;
                             continue;
@@ -314,10 +299,10 @@ internal class ArtistDiscoveryService(
                 {
                     var genreResults = new List<BandModel>();
                     var offset = 0;
-                    const int batchSize = 50;
+                    const int batchSize = MusicDiscoveryConstants.SpotifySearchPageSize;
                     var targetPerGenre = Math.Max(1, limit / genres.Count);
 
-                    while (genreResults.Count < targetPerGenre && offset < 200)
+                    while (genreResults.Count < targetPerGenre && offset < MusicDiscoveryConstants.MaxSpotifySearchOffset)
                     {
                         var newQuery = $"genre:\"{genre}\" tag:new";
                         var searchResponse = await _apiThrottler.ThrottledApiCall(() =>
@@ -334,16 +319,14 @@ internal class ArtistDiscoveryService(
                             .Distinct()
                             .ToList();
 
-                        var artistDetails = await ((IArtistDiscoveryService)this).GetArtistDetailsInBatchesAsync(token, artistIds);
-                        if (artistDetails == null || artistDetails.Count == 0)
+                        var artistDetails = await ((IArtistDiscoveryService)this).GetArtistDetailsAsync(token, artistIds);
+                        if (artistDetails.Count == 0)
                         {
                             offset += batchSize;
                             continue;
                         }
 
-                        var newArtistDetails = artistDetails
-                            .Where(artist => artist.Popularity <= MusicDiscoveryConstants.MaxPopularityForUnderground)
-                            .ToList();
+                        var newArtistDetails = artistDetails.Where(IsPotentiallyUnderground).ToList();
 
                         var albumLookup = searchResponse.Albums.Items
                             .SelectMany(album => album.Artists.Select(artist => new { ArtistId = artist.Id, Album = album }))
@@ -594,5 +577,14 @@ internal class ArtistDiscoveryService(
             return queryTemplate.Replace("{genre}", $"genre:\"{genre}\"");
         }
         return queryTemplate;
+    }
+
+    /// <summary>
+    /// Spotify no longer exposes artist popularity to Development Mode apps. When it is missing the
+    /// artist stays a candidate; the final underground check uses Last.fm listener counts after enrichment.
+    /// </summary>
+    private static bool IsPotentiallyUnderground(SpotifyArtistDTO artist)
+    {
+        return artist.Popularity is null || artist.Popularity <= MusicDiscoveryConstants.MaxPopularityForUnderground;
     }
 }

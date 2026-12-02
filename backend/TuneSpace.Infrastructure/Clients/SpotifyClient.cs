@@ -80,13 +80,6 @@ internal class SpotifyClient(HttpClient httpClient) : ISpotifyClient
         return await _httpClient.SendAsync(request);
     }
 
-    async Task<HttpResponseMessage> ISpotifyClient.GetSeveralArtists(string token, string artistIds)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"artists?ids={artistIds}");
-        SetAuthorizationHeader(request, token);
-        return await _httpClient.SendAsync(request);
-    }
-
     async Task<HttpResponseMessage> ISpotifyClient.RefreshAccessToken(FormUrlEncodedContent parameters)
     {
         _httpClient.DefaultRequestHeaders.Accept.Clear();

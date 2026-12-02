@@ -207,29 +207,6 @@ public class SpotifyController(
         }
     }
 
-    [HttpGet("artists/{artistIds}")]
-    public async Task<IActionResult> GetArtists(string artistIds)
-    {
-        var accessToken = Request.Cookies["SpotifyAccessToken"];
-
-        if (string.IsNullOrEmpty(accessToken))
-        {
-            return Unauthorized("Access token is required");
-        }
-
-        try
-        {
-            var artists = await _spotifyService.GetSeveralArtistsAsync(accessToken, artistIds);
-            return Ok(artists);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Error fetching artists with IDs: {ArtistIds}", LoggingExtensions.SanitizeForLogging(artistIds));
-            return BadRequest("Error fetching artists");
-        }
-
-    }
-
     [HttpGet("listening-stats/today")]
     public async Task<IActionResult> GetTodayListeningStats()
     {

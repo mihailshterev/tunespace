@@ -135,8 +135,10 @@ public static class ServiceCollectionExtensions
             options.Password.RequireUppercase = false;
             options.Password.RequireNonAlphanumeric = false;
             options.Password.RequiredLength = 6;
-            options.User.RequireUniqueEmail = true;
+            // Uniqueness is enforced by OptionalUniqueEmailValidator, which also allows Spotify users without an email.
+            options.User.RequireUniqueEmail = false;
         }).AddRoles<ApplicationRole>()
+        .AddUserValidator<OptionalUniqueEmailValidator>()
         .AddEntityFrameworkStores<TuneSpaceDbContext>()
         .AddDefaultTokenProviders();
 

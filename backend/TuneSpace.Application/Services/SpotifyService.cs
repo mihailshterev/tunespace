@@ -96,7 +96,7 @@ internal class SpotifyService(
             var profile = new SpotifyProfileDTO
             {
                 Username = user.Display_Name,
-                FollowerCount = user.Followers.Total,
+                FollowerCount = user.Followers?.Total,
                 ProfilePicture = user.Images.Count > 0 ? user.Images[0].Url ?? string.Empty :
                                 user.Images.FirstOrDefault()?.Url ?? string.Empty,
                 SpotifyPlan = user.Product
@@ -424,28 +424,6 @@ internal class SpotifyService(
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving Spotify artist");
-            throw;
-        }
-    }
-
-    async Task<List<SpotifyArtistDTO>> ISpotifyService.GetSeveralArtistsAsync(string token, string artistIds)
-    {
-        try
-        {
-            var response = await _spotifyClient.GetSeveralArtists(token, artistIds);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new SpotifyApiException("Error retrieving Spotify artists");
-            }
-
-            var artists = JsonSerializer.Deserialize<SpotifySeveralArtistsResponse>(await response.Content.ReadAsStringAsync());
-
-            return artists?.Artists ?? throw new JsonException();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error retrieving Spotify artists");
             throw;
         }
     }

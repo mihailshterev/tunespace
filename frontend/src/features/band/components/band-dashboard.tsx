@@ -389,18 +389,24 @@ const BandDashboard = () => {
                         </Avatar>
                         <div>
                           <p className="font-medium">
-                            Followers:{" "}
-                            <span className="font-bold">
-                              {bandData.spotifyProfile?.followers?.total?.toLocaleString() ||
-                                "0"}
-                            </span>
+                            {bandData.spotifyProfile?.name}
                           </p>
-                          <p className="font-medium">
-                            Popularity:{" "}
-                            <span className="font-bold">
-                              {bandData.spotifyProfile?.popularity || "0"}%
-                            </span>
-                          </p>
+                          {bandData.spotifyProfile?.followers?.total != null && (
+                            <p className="font-medium">
+                              Followers:{" "}
+                              <span className="font-bold">
+                                {bandData.spotifyProfile.followers.total.toLocaleString()}
+                              </span>
+                            </p>
+                          )}
+                          {bandData.spotifyProfile?.popularity != null && (
+                            <p className="font-medium">
+                              Popularity:{" "}
+                              <span className="font-bold">
+                                {bandData.spotifyProfile.popularity}%
+                              </span>
+                            </p>
+                          )}
                         </div>
                       </div>
                       {bandData.band?.spotifyId ? (

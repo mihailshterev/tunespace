@@ -60,14 +60,6 @@ public interface ISpotifyClient
     Task<HttpResponseMessage> GetArtist(string token, string artistId);
 
     /// <summary>
-    /// Retrieves information about multiple artists in a single request.
-    /// </summary>
-    /// <param name="token">The access token for authentication.</param>
-    /// <param name="artistIds">Comma-separated list of the Spotify IDs for the artists.</param>
-    /// <returns>HTTP response containing information about the requested artists.</returns>
-    Task<HttpResponseMessage> GetSeveralArtists(string token, string artistIds);
-
-    /// <summary>
     /// Searches for songs matching the provided search term.
     /// </summary>
     /// <param name="token">The access token for authentication.</param>

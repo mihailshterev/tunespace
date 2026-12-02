@@ -327,7 +327,7 @@ internal class EnhancedAIPromptService : IEnhancedAIPromptService
     {
         return popularity switch
         {
-            null => "Underground",
+            null => "Unknown",
             < 20 => "Deep Underground",
             < 40 => "Emerging",
             < 60 => "Growing Scene",

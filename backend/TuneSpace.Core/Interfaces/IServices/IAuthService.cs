@@ -33,7 +33,7 @@ public interface IAuthService
     /// Authenticates or registers a user using external login provider (e.g., Spotify).
     /// </summary>
     /// <param name="externalId">The external provider's user ID.</param>
-    /// <param name="email">The user's email from the external provider.</param>
+    /// <param name="email">The user's email from the external provider, if it shares one (Spotify Development Mode does not).</param>
     /// <param name="displayName">The user's display name from the external provider.</param>
     /// <param name="provider">The name of the external provider (e.g., "Spotify").</param>
     /// <param name="profilePictureUrl">Optional profile picture URL from the external provider.</param>
@@ -41,14 +41,13 @@ public interface IAuthService
     /// A task representing the asynchronous operation that returns a <see cref="LoginResponse"/>
     /// containing authentication tokens and user information.
     /// </returns>
-    Task<LoginResponse> ExternalLoginAsync(string externalId, string email, string displayName, string provider, string? profilePictureUrl);
+    Task<LoginResponse> ExternalLoginAsync(string externalId, string? email, string displayName, string provider, string? profilePictureUrl);
 
     /// <summary>
     /// Connects a Spotify account to an existing authenticated user.
     /// </summary>
     /// <param name="userId">The ID of the currently authenticated user.</param>
     /// <param name="externalId">The Spotify user ID.</param>
-    /// <param name="email">The user's email from Spotify.</param>
     /// <param name="displayName">The user's display name from Spotify.</param>
     /// <param name="provider">The name of the external provider (should be "Spotify").</param>
     /// <param name="profilePictureUrl">Optional profile picture URL from Spotify.</param>
@@ -56,7 +55,7 @@ public interface IAuthService
     /// A task representing the asynchronous operation that returns true if the connection was successful.
     /// </returns>
     /// <exception cref="InvalidOperationException">Thrown when the Spotify account is already linked to another user.</exception>
-    Task<bool> ConnectExternalAccountAsync(string userId, string externalId, string email, string displayName, string provider, string? profilePictureUrl);
+    Task<bool> ConnectExternalAccountAsync(string userId, string externalId, string displayName, string provider, string? profilePictureUrl);
 
     /// <summary>
     /// Confirms a user's email address using the provided confirmation token.

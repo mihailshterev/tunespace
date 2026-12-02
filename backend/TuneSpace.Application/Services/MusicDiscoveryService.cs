@@ -302,7 +302,7 @@ internal class MusicDiscoveryService(
         {
             try
             {
-                var recentArtistsWithGenres = await _artistDiscoveryService.GetArtistDetailsInBatchesAsync(spotifyAccessToken, recentlyPlayedArtistIds);
+                var recentArtistsWithGenres = await _artistDiscoveryService.GetArtistDetailsAsync(spotifyAccessToken, recentlyPlayedArtistIds);
 
                 recentlyPlayedGenres = recentArtistsWithGenres?
                     .SelectMany(artist => artist.Genres ?? [])
@@ -577,7 +577,9 @@ internal class MusicDiscoveryService(
     private async Task<ProcessedRecommendations> ProcessAndEnrichRecommendationsAsync(RecommendationSources sources, List<SpotifyArtistDTO> topArtists)
     {
         var enrichedLocalBands = await _dataEnrichmentService.EnrichMultipleBandsAsync(sources.LocalBands);
-        var enrichedUndergroundArtists = await _dataEnrichmentService.EnrichMultipleBandsAsync(sources.UndergroundArtists);
+        var enrichedUndergroundArtists = (await _dataEnrichmentService.EnrichMultipleBandsAsync(sources.UndergroundArtists))
+            .Where(IsUndergroundByListeners)
+            .ToList();
 
         var similarBands = await GenerateSimilarBandsAsync(topArtists, sources.RegisteredBands, sources, enrichedLocalBands, enrichedUndergroundArtists);
 
@@ -588,6 +590,15 @@ internal class MusicDiscoveryService(
             similarBands,
             sources.AIResult,
             sources.CollaborativeRecommendations);
+    }
+
+    /// <summary>
+    /// Spotify search can no longer filter by popularity, so mainstream artists are removed here using
+    /// Last.fm listener counts. Artists Last.fm doesn't know (0 listeners) are kept.
+    /// </summary>
+    private static bool IsUndergroundByListeners(BandModel band)
+    {
+        return band.Listeners <= MusicDiscoveryConstants.MaxLastFmListenersForUnderground;
     }
 
     /// <summary>

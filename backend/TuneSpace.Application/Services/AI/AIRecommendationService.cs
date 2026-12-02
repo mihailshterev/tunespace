@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using TuneSpace.Core.Common;
 using TuneSpace.Core.DTOs.Responses.Spotify;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IClients;
@@ -370,7 +371,7 @@ internal class AIRecommendationService(
         DynamicScoringWeights weights,
         MusicalJourneyContext journeyContext)
     {
-        var popularityScore = artist.Popularity / 100.0;
+        var popularityScore = (artist.Popularity ?? MusicDiscoveryConstants.UnknownPopularity) / 100.0;
 
         var genreMatchScore = 0.0;
         if (userGenres.Count > 0 && artist.Genres.Count > 0)
@@ -419,8 +420,8 @@ internal class AIRecommendationService(
                 FeatureScores = new Dictionary<string, double>
                 {
                     ["relevance"] = band.RelevanceScore > 0 ? band.RelevanceScore : 0.5,
-                    ["popularity"] = band.Popularity > 0 ? band.Popularity : 0.0,
-                    ["discovery_potential"] = band.Popularity < 50 ? 0.8 : 0.3
+                    ["popularity"] = band.Popularity ?? 0.0,
+                    ["discovery_potential"] = (band.Popularity is { } popularity ? popularity < 50 : band.IsLesserKnown) ? 0.8 : 0.3
                 }
             };
 
@@ -618,7 +619,7 @@ internal class AIRecommendationService(
 
     private static double CalculateRelevanceScore(SpotifyArtistDTO artist, List<string> userGenres)
     {
-        var popularityScore = artist.Popularity / 100.0;
+        var popularityScore = (artist.Popularity ?? MusicDiscoveryConstants.UnknownPopularity) / 100.0;
 
         var genreMatchScore = 0.0;
         if (userGenres.Count > 0 && artist.Genres.Count > 0)

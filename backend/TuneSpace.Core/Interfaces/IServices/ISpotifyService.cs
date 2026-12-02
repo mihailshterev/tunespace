@@ -77,14 +77,6 @@ public interface ISpotifyService
     Task<SpotifyArtistDTO> GetArtistAsync(string token, string artistId);
 
     /// <summary>
-    /// Gets information for multiple artists from Spotify
-    /// </summary>
-    /// <param name="token">Spotify access token</param>
-    /// <param name="artistIds">Comma-separated list of Spotify artist IDs</param>
-    /// <returns>List of artist information</returns>
-    Task<List<SpotifyArtistDTO>> GetSeveralArtistsAsync(string token, string artistIds);
-
-    /// <summary>
     /// Gets a user's top songs from Spotify
     /// </summary>
     /// <param name="token">Spotify access token</param>
