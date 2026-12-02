@@ -84,6 +84,8 @@ A comprehensive music discovery platform designed to connect **independent under
 ### Spotify Integration
 
 - **OAuth Authentication**: Secure Spotify account linking
+- **In-app Player**: Play music without leaving TuneSpace. Premium accounts get full playback through the Spotify
+  Web Playback SDK; everyone else gets Spotify's embed (full tracks when logged into Spotify, previews otherwise)
 - **Listening History Analysis**: Analyze recently played tracks, followed artists, and top artists
 - **Personalized Recommendations**: Leverage Spotify data for enhanced personalization
 - **Profile Synchronization**: Import Spotify profile data and listening statistics
@@ -263,7 +265,7 @@ rejected never come back.
 | TuneSpace        | Registered bands you don't follow yet, with their next show                                        |
 | Fans also follow | Bands followed by fans of your bands; artists liked by listeners who liked what you liked          |
 | Similar artists  | Last.fm similar artists for your strongest seeds, with their similarity (off while Last.fm is off) |
-| Local scene      | Active artists from your city or country (MusicBrainz, Bandcamp)                                   |
+| Local scene      | Active artists from your city or country (MusicBrainz; Bandcamp in ~70 supported countries)        |
 | Underground      | Bandcamp new releases in your genres, plus deeper pages of Last.fm tag charts when Last.fm is on   |
 | Similar sound    | Nearest artists to your taste in EmbeddingGemma 2 vector space (pgvector)                          |
 
@@ -278,7 +280,9 @@ dropped.
 Every candidate is scored on the same features, each 0-1: genre match, similarity to your artists, location,
 obscurity, being on TuneSpace, being new on TuneSpace, an upcoming show nearby, fan overlap, semantic similarity, new
 release and agreement between sources. The score is a weighted average with per-user weights learned from feedback;
-the discovery slider shifts weight between familiarity and obscurity. Recently shown artists are damped for a week.
+the discovery slider shifts weight between familiarity and obscurity. The boost for being on TuneSpace scales with how
+well a band fits your taste, so TuneSpace bands are favoured when they match rather than just for being registered.
+Recently shown artists are gently damped (to 80% of their score), recovering over a week.
 
 ### 5. AI Curation (optional)
 
@@ -311,9 +315,9 @@ of the features that produced it. Results are cached for 20 minutes.
 
 ## Future Roadmap
 
-- **Music Streaming**: Direct music playback integration
+- **More Streaming Services**: Playback beyond Spotify (e.g. Bandcamp, Apple Music)
 - **Advanced Analytics**: Artist performance insights and listener analytics
-- **Recommendation Learning**: Enhanced machine learning with user feedback loops
+- **Recommendation Quality Tracking**: Measure like-rates per source and feature, and tune the engine from them
 - **Monetization**: Artist promotion tools, ticket selling and premium features
 
 ---
