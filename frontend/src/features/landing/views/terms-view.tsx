@@ -416,10 +416,10 @@ export function TermsView() {
               </CardContent>
             </Card>
 
-            <Card className="mb-8 border-gray-200/50">
+            <Card className="mb-8">
               <CardHeader>
                 <CardTitle className="flex items-center gap-3">
-                  <AlertTriangle className="h-6 w-6 text-gray-600" />
+                  <AlertTriangle className="h-6 w-6 text-muted-foreground" />
                   Disclaimers and Limitation of Liability
                 </CardTitle>
               </CardHeader>

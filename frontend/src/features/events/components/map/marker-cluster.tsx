@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useTheme } from "@/shared/theme/useTheme";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet.markercluster";
@@ -25,35 +26,8 @@ const MarkerCluster = ({
   onEventShare,
 }: MarkerClusterProps) => {
   const map = useMap();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const isDarkMode = useTheme().resolvedTheme === "dark";
   const previousSelectedEventId = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    const checkDarkMode = () => {
-      const isDarkMedia = window.matchMedia(
-        "(prefers-color-scheme: dark)"
-      ).matches;
-      const isDarkClass = document.documentElement.classList.contains("dark");
-      setIsDarkMode(isDarkMedia || isDarkClass);
-    };
-
-    checkDarkMode();
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => checkDarkMode();
-    mediaQuery.addEventListener("change", handleChange);
-
-    const observer = new MutationObserver(checkDarkMode);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange);
-      observer.disconnect();
-    };
-  }, []);
 
   useEffect(() => {
     const markers = L.markerClusterGroup({

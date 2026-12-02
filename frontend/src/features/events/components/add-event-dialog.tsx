@@ -192,11 +192,11 @@ const AddEventDialog = ({ bandId }: AddEventDialogProps) => {
                 placeholder="Type address, city, or venue"
               />
               {locations.length > 0 && (
-                <div className="absolute z-10 bg-background w-full border border-gray-300 rounded-md mt-1 max-h-60 overflow-auto">
+                <div className="absolute z-10 bg-background w-full border rounded-md mt-1 max-h-60 overflow-auto">
                   {locations.map((location) => (
                     <div
                       key={location.place_id}
-                      className="cursor-pointer p-2 hover:bg-primary"
+                      className="cursor-pointer p-2 hover:bg-accent hover:text-accent-foreground"
                       onClick={() => handleLocationSelect(location)}
                     >
                       {location.display_name}

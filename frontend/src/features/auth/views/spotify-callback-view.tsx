@@ -91,10 +91,10 @@ function SpotifyCallbackContent() {
           <h1 className="text-xl font-bold text-red-600 mb-4">
             Authentication Error
           </h1>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <p className="text-muted-foreground mb-6">{error}</p>
           <button
             onClick={() => navigate("/login")}
-            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90"
+            className="bg-primary text-primary-foreground px-6 py-2 rounded-lg hover:bg-primary/90"
           >
             Back to Login
           </button>

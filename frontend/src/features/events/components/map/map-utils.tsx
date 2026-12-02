@@ -1,5 +1,13 @@
 import L from "leaflet";
 
+export const MAP_TILES = {
+  standard: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  dark: "https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png",
+  satellite:
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  light: "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png",
+} as const;
+
 export const parseCoordinates = (
   location: string | null | undefined
 ): [number, number] | null => {

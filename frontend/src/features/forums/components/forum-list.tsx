@@ -101,7 +101,7 @@ const ForumList = () => {
                   <span className="absolute top-3 left-3 z-10">
                     <Badge
                       variant="secondary"
-                      className="bg-primary text-white"
+                      className="bg-primary text-primary-foreground"
                     >
                       Pinned
                     </Badge>

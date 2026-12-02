@@ -145,7 +145,7 @@ export function BandMembers({
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-500/10 dark:text-red-400 dark:hover:text-red-300"
                 disabled={busy || !!selfLeaveReason}
                 title={selfLeaveReason ?? undefined}
                 onClick={() =>
@@ -271,7 +271,7 @@ export function BandMembers({
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           disabled={!!removalBlocked}
-                          className="text-red-400 focus:text-red-300"
+                          className="text-red-600 focus:text-red-700 dark:text-red-400 dark:focus:text-red-300"
                           onSelect={() =>
                             setPendingRemoval({ member, isSelf: false })
                           }

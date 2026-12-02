@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Brain, Headphones, Music } from "lucide-react";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import useAuth from "@/shared/auth/hooks/useAuth";
@@ -80,8 +79,7 @@ export function DiscoverView() {
             Music Discovery
           </h1>
           <p className="text-muted-foreground">
-            Underground artists, your local scene and bands on TuneSpace,
-            picked for your taste
+            Underground artists, your local scene and bands on TuneSpace, picked for your taste
           </p>
         </div>
       </div>
@@ -90,12 +88,9 @@ export function DiscoverView() {
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/50 bg-secondary/20 p-8 text-center">
           <Headphones className="h-8 w-8 text-primary/60" />
           <p className="max-w-md text-sm text-muted-foreground">
-            Sign in to get recommendations that learn from your taste, your
-            area and the bands you follow.
+            Sign in to get recommendations that learn from your taste, your area and the bands you follow.
           </p>
-          <Button onClick={() => (window.location.href = "/login")}>
-            Sign in
-          </Button>
+          <Button onClick={() => (window.location.href = "/login")}>Sign in</Button>
         </div>
       ) : (
         <>
@@ -124,9 +119,6 @@ export function DiscoverView() {
               <TabsTrigger value="enhanced" className="flex items-center gap-2">
                 <Brain className="h-4 w-4" />
                 AI-curated
-                <Badge variant="secondary" className="text-xs text-primary">
-                  Slower
-                </Badge>
               </TabsTrigger>
             </TabsList>
 

@@ -59,39 +59,39 @@ function ConfirmEmailChangeContent() {
   }, [searchParams, navigate]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white/10 backdrop-blur-md rounded-2xl p-8 shadow-xl border border-white/20">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-card text-card-foreground rounded-2xl p-8 shadow-xl border">
         <div className="text-center">
           <div className="mb-6">
             {status === "loading" && (
-              <Loader2 className="w-16 h-16 text-indigo-400 animate-spin mx-auto" />
+              <Loader2 className="w-16 h-16 text-indigo-500 animate-spin mx-auto" />
             )}
             {status === "success" && (
               <div className="flex justify-center items-center space-x-2">
-                <CheckCircle className="w-16 h-16 text-green-400" />
-                <Mail className="w-12 h-12 text-green-400" />
+                <CheckCircle className="w-16 h-16 text-green-600 dark:text-green-400" />
+                <Mail className="w-12 h-12 text-green-600 dark:text-green-400" />
               </div>
             )}
             {status === "error" && (
-              <XCircle className="w-16 h-16 text-red-400 mx-auto" />
+              <XCircle className="w-16 h-16 text-red-600 dark:text-red-400 mx-auto" />
             )}
           </div>
 
-          <h1 className="text-2xl font-bold text-white mb-4">
+          <h1 className="text-2xl font-bold text-foreground mb-4">
             {status === "loading" && "Confirming email change..."}
             {status === "success" && "Email Changed Successfully!"}
             {status === "error" && "Email Change Failed"}
           </h1>
 
-          <p className="text-gray-300 mb-6">{message}</p>
+          <p className="text-muted-foreground mb-6">{message}</p>
 
           {status === "success" && (
             <div className="space-y-3">
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-muted-foreground">
                 Your email address has been updated. Please log in again with
                 your new email.
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 Redirecting you to login in a few seconds...
               </p>
             </div>
@@ -107,7 +107,7 @@ function ConfirmEmailChangeContent() {
               </button>
               <button
                 onClick={() => navigate(ROUTES.HOME)}
-                className="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+                className="w-full border bg-secondary text-secondary-foreground hover:bg-secondary/80 font-medium py-2 px-4 rounded-lg transition-colors"
               >
                 Back to Home
               </button>
@@ -121,14 +121,14 @@ function ConfirmEmailChangeContent() {
 
 function LoadingFallback() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white/10 backdrop-blur-md rounded-2xl p-8 shadow-xl border border-white/20">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-card text-card-foreground rounded-2xl p-8 shadow-xl border">
         <div className="text-center">
           <div className="mb-6">
-            <Loader2 className="w-16 h-16 text-indigo-400 animate-spin mx-auto" />
+            <Loader2 className="w-16 h-16 text-indigo-500 animate-spin mx-auto" />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-4">Loading...</h1>
-          <p className="text-gray-300">
+          <h1 className="text-2xl font-bold text-foreground mb-4">Loading...</h1>
+          <p className="text-muted-foreground">
             Please wait while we process your request.
           </p>
         </div>

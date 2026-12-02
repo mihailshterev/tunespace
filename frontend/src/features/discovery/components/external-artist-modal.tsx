@@ -134,7 +134,7 @@ const ExternalArtistModal = ({
                 {selectedArtist.followers?.total != null && (
                   <div className="flex items-center gap-1">
                     <Users className="w-4 h-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-muted-foreground">
                       {formatFollowerCount(selectedArtist.followers.total)}{" "}
                       followers
                     </span>
@@ -143,7 +143,7 @@ const ExternalArtistModal = ({
                 {selectedArtist.popularity != null && (
                   <div className="flex items-center gap-1">
                     <Star className="w-4 h-4 text-yellow-500" />
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-muted-foreground">
                       {selectedArtist.popularity}/100 popularity
                     </span>
                   </div>
@@ -190,14 +190,14 @@ const ExternalArtistModal = ({
 
     return (
       <div className="space-y-4">
-        <p className="text-sm text-gray-600 mb-4">
+        <p className="text-sm text-muted-foreground mb-4">
           Select an artist to view more details:
         </p>{" "}
         <div className="space-y-3 max-h-96 overflow-y-auto">
           {searchResults.map((artist) => (
             <div
               key={artist.id}
-              className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors"
+              className="flex items-center gap-3 p-3 border rounded-lg hover:bg-accent transition-colors"
             >
               {artist.images?.[0] && (
                 <img

@@ -306,7 +306,7 @@ const ShareArtistModal = ({
                   {artist.relevanceScore && artist.relevanceScore >= 0.8 && (
                     <Badge
                       variant="secondary"
-                      className="bg-yellow-100 text-yellow-800"
+                      className="bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300"
                     >
                       <Star className="h-3 w-3 mr-1" />
                       {Math.round(artist.relevanceScore * 100)}% match
@@ -415,7 +415,7 @@ const ShareArtistModal = ({
                       value="new"
                       checked={shareMode === "new"}
                       onChange={() => setShareMode("new")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="new-thread"
@@ -432,7 +432,7 @@ const ShareArtistModal = ({
                       value="existing"
                       checked={shareMode === "existing"}
                       onChange={() => setShareMode("existing")}
-                      className="h-4 w-4 text-primary focus:ring-primary border-gray-300"
+                      className="h-4 w-4 text-primary focus:ring-primary border-input"
                     />
                     <label
                       htmlFor="existing-thread"
