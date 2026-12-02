@@ -271,7 +271,8 @@ public static class ServiceCollectionExtensions
 
         services.AddHttpClient<IMusicBrainzClient, MusicBrainzClient>(client =>
         {
-            client.DefaultRequestHeaders.Add("User-Agent", "TuneSpace/1.0");
+            // MusicBrainz requires a User-Agent naming the app and a way to contact its maintainer; anonymous clients get throttled or blocked.
+            client.DefaultRequestHeaders.Add("User-Agent", "TuneSpace/1.0 (https://github.com/mihailshterev/tunespace)");
         })
         .AddResilienceHandler(
             "musicBrainzResiliencePipeline", pipeline =>

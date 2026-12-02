@@ -21,7 +21,6 @@ internal class MusicBrainzClient : IMusicBrainzClient
     {
         _httpClient = httpClient;
         _logger = logger;
-        _httpClient.DefaultRequestHeaders.Add("User-Agent", "TuneSpace/1.0 (https://github.com/tunespace)");
         _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
     }
 
