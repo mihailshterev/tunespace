@@ -1,18 +1,24 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TuneSpace.Core.Common;
 using TuneSpace.Core.Entities;
+using TuneSpace.Core.Interfaces.IInfrastructure;
+using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
-using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
 
 internal class AdaptiveLearningService(
-    TuneSpaceDbContext dbContext,
+    IRecommendationFeedbackRepository feedbackRepository,
+    IDynamicScoringWeightsRepository weightsRepository,
+    IGenreEvolutionRepository genreEvolutionRepository,
+    IUnitOfWork unitOfWork,
     ILogger<AdaptiveLearningService> logger) : IAdaptiveLearningService
 {
-    private readonly TuneSpaceDbContext _dbContext = dbContext;
+    private readonly IRecommendationFeedbackRepository _feedbackRepository = feedbackRepository;
+    private readonly IDynamicScoringWeightsRepository _weightsRepository = weightsRepository;
+    private readonly IGenreEvolutionRepository _genreEvolutionRepository = genreEvolutionRepository;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILogger<AdaptiveLearningService> _logger = logger;
 
     private const double LearningRate = 0.05;
@@ -31,14 +37,14 @@ internal class AdaptiveLearningService(
         weights.Adventurousness = Math.Clamp(adventurousness, 0, 1);
         weights.AdventurousnessSetByUser = true;
         weights.LastUpdated = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
     }
 
     async Task IAdaptiveLearningService.RecordImpressionsAsync(Guid userId, IReadOnlyList<BandModel> recommendations)
     {
         var now = DateTime.UtcNow;
 
-        _dbContext.RecommendationFeedbacks.AddRange(recommendations.Select(band => new RecommendationFeedback
+        await _feedbackRepository.InsertRangeAsync(recommendations.Select(band => new RecommendationFeedback
         {
             UserId = userId,
             BandId = band.Id ?? string.Empty,
@@ -50,18 +56,11 @@ internal class AdaptiveLearningService(
             RecommendedAt = now,
             LastUpdated = now
         }));
-
-        await _dbContext.SaveChangesAsync();
     }
 
     async Task<Dictionary<string, DateTime>> IAdaptiveLearningService.GetRecentlyRecommendedAsync(Guid userId, TimeSpan period)
     {
-        var since = DateTime.UtcNow - period;
-        var shown = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => f.UserId == userId && f.RecommendedAt > since)
-            .Select(f => new { f.BandName, f.RecommendedAt })
-            .ToListAsync();
+        var shown = await _feedbackRepository.GetRecommendedSinceAsync(userId, DateTime.UtcNow - period);
 
         return shown
             .GroupBy(f => MusicTextNormalizer.NormalizeArtistName(f.BandName))
@@ -73,13 +72,8 @@ internal class AdaptiveLearningService(
         var now = DateTime.UtcNow;
         var since = now - ImpressionMatchWindow;
         var bandName = interaction.ArtistName.Trim();
-        var bandNamePattern = LikePattern.Escape(bandName);
 
-        var impression = await _dbContext.RecommendationFeedbacks
-            .Where(f => f.UserId == userId && f.RecommendedAt > since
-                && EF.Functions.ILike(f.BandName, bandNamePattern, LikePattern.EscapeCharacter))
-            .OrderByDescending(f => f.RecommendedAt)
-            .FirstOrDefaultAsync();
+        var impression = await _feedbackRepository.GetLatestImpressionAsync(userId, bandName, since);
 
         if (impression is null)
         {
@@ -96,7 +90,7 @@ internal class AdaptiveLearningService(
                 RecommendedGenres = [.. interaction.Genres.Take(10)],
                 RecommendedAt = now
             };
-            _dbContext.RecommendationFeedbacks.Add(impression);
+            _feedbackRepository.Add(impression);
         }
 
         var isFirstFeedback = impression.FeedbackAt is null;
@@ -123,7 +117,7 @@ internal class AdaptiveLearningService(
             await UpdateGenrePreferencesAsync(userId, impression.RecommendedGenres, impression.FeedbackType, now);
         }
 
-        await _dbContext.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
     }
 
     async Task IAdaptiveLearningService.TriggerPeriodicAdaptationAsync(Guid userId)
@@ -131,22 +125,14 @@ internal class AdaptiveLearningService(
         var weights = await GetOrCreateWeightsAsync(userId);
         var now = DateTime.UtcNow;
 
-        var staleBefore = now - ImpressionRetention;
-        await _dbContext.RecommendationFeedbacks
-            .Where(f => f.UserId == userId && f.FeedbackAt == null && f.RecommendedAt < staleBefore)
-            .ExecuteDeleteAsync();
+        await _feedbackRepository.DeleteUnansweredBeforeAsync(userId, now - ImpressionRetention);
 
         if ((now - weights.LastAdaptation).TotalDays < 7)
         {
             return;
         }
 
-        var since = now.AddDays(-30);
-        var feedback = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => f.UserId == userId && f.FeedbackAt != null && f.RecommendedAt > since)
-            .Select(f => new { f.ScoringFactors, f.CalculatedSuccess })
-            .ToListAsync();
+        var feedback = await _feedbackRepository.GetAnsweredImpressionsSinceAsync(userId, now.AddDays(-30));
 
         if (feedback.Count >= 10)
         {
@@ -178,7 +164,7 @@ internal class AdaptiveLearningService(
 
         weights.LastAdaptation = now;
         weights.LastUpdated = now;
-        await _dbContext.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
         _logger.LogInformation("Completed periodic adaptation for a user with {FeedbackCount} feedback items", feedback.Count);
     }
 
@@ -297,13 +283,12 @@ internal class AdaptiveLearningService(
 
     private async Task<DynamicScoringWeights> GetOrCreateWeightsAsync(Guid userId)
     {
-        var weights = await _dbContext.DynamicScoringWeights.FirstOrDefaultAsync(w => w.UserId == userId);
+        var weights = await _weightsRepository.GetByUserIdAsync(userId);
 
         if (weights is null)
         {
             weights = new DynamicScoringWeights { UserId = userId };
-            _dbContext.DynamicScoringWeights.Add(weights);
-            await _dbContext.SaveChangesAsync();
+            await _weightsRepository.InsertAsync(weights);
         }
 
         return weights;
@@ -315,11 +300,11 @@ internal class AdaptiveLearningService(
 
         foreach (var genre in MusicTextNormalizer.NormalizeGenres(genres))
         {
-            var evolution = await _dbContext.GenreEvolutions.FirstOrDefaultAsync(ge => ge.UserId == userId && ge.Genre == genre);
+            var evolution = await _genreEvolutionRepository.GetAsync(userId, genre);
 
             if (evolution is null)
             {
-                _dbContext.GenreEvolutions.Add(new GenreEvolution
+                _genreEvolutionRepository.Add(new GenreEvolution
                 {
                     UserId = userId,
                     Genre = genre,

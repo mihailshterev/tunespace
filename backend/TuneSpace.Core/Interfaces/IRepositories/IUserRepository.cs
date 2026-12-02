@@ -112,4 +112,11 @@ public interface IUserRepository
     /// Suspends (indefinite lockout) or restores the user's account.
     /// </summary>
     Task SetSuspendedAsync(User user, bool suspended);
+
+    Task<string?> GetLastFmUsernameAsync(Guid userId);
+
+    /// <summary>
+    /// Sets or clears the linked Last.fm username. Returns false when the user doesn't exist.
+    /// </summary>
+    Task<bool> SetLastFmUsernameAsync(Guid userId, string? username);
 }

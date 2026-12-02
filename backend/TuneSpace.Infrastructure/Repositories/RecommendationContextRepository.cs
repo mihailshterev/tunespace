@@ -4,6 +4,7 @@ using Pgvector.EntityFrameworkCore;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Infrastructure.Data;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Infrastructure.Repositories;
 
@@ -74,5 +75,15 @@ internal class RecommendationContextRepository(TuneSpaceDbContext context) : IRe
     {
         return await _context.RecommendationContexts
             .FirstOrDefaultAsync(rc => rc.UserId == userId);
+    }
+
+    async Task<List<ListenerProfile>> IRecommendationContextRepository.GetRecentListenerProfilesAsync(int take, CancellationToken cancellationToken)
+    {
+        return await _context.RecommendationContexts
+            .AsNoTracking()
+            .OrderByDescending(context => context.LastUpdated)
+            .Take(take)
+            .Select(context => new ListenerProfile(context.UserId, context.UserGenres, context.UserLocation))
+            .ToListAsync(cancellationToken);
     }
 }

@@ -1,15 +1,18 @@
-using Microsoft.EntityFrameworkCore;
 using TuneSpace.Core.Common;
-using TuneSpace.Core.Entities;
+using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
-using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
 
-internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICollaborativeFilteringService
+internal class CollaborativeFilteringService(
+    IBandFollowRepository bandFollowRepository,
+    IBandRepository bandRepository,
+    IRecommendationFeedbackRepository feedbackRepository) : ICollaborativeFilteringService
 {
-    private readonly TuneSpaceDbContext _dbContext = dbContext;
+    private readonly IBandFollowRepository _bandFollowRepository = bandFollowRepository;
+    private readonly IBandRepository _bandRepository = bandRepository;
+    private readonly IRecommendationFeedbackRepository _feedbackRepository = feedbackRepository;
 
     async Task<List<BandModel>> ICollaborativeFilteringService.GetRecommendationsAsync(TasteProfile profile, int limit, CancellationToken cancellationToken)
     {
@@ -40,27 +43,14 @@ internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICo
             return [];
         }
 
-        var myBands = profile.FollowedBandIds.ToList();
-
-        var sharedFollows = await _dbContext.BandFollows
-            .AsNoTracking()
-            .Where(follow => myBands.Contains(follow.BandId) && follow.UserId != profile.UserId)
-            .Select(follow => new { follow.UserId, follow.BandId })
-            .ToListAsync(cancellationToken);
-
+        var sharedFollows = await _bandFollowRepository.GetFollowsOfBandsAsync(profile.FollowedBandIds, profile.UserId, cancellationToken);
         if (sharedFollows.Count == 0)
         {
             return [];
         }
 
         var overlapByUser = sharedFollows.GroupBy(f => f.UserId).ToDictionary(g => g.Key, g => g.Select(f => f.BandId).ToList());
-        var otherUserIds = overlapByUser.Keys.ToList();
-
-        var theirFollows = await _dbContext.BandFollows
-            .AsNoTracking()
-            .Where(follow => otherUserIds.Contains(follow.UserId))
-            .Select(follow => new { follow.UserId, follow.BandId })
-            .ToListAsync(cancellationToken);
+        var theirFollows = await _bandFollowRepository.GetFollowsByUsersAsync(overlapByUser.Keys, cancellationToken);
 
         var followCountByUser = theirFollows.GroupBy(f => f.UserId).ToDictionary(g => g.Key, g => g.Count());
         var scores = new Dictionary<Guid, double>();
@@ -83,36 +73,24 @@ internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICo
             return [];
         }
 
-        var candidateIds = scores.Keys.ToList();
-        var bandNames = await _dbContext.Bands
-            .AsNoTracking()
-            .Where(band => candidateIds.Contains(band.Id) || myBands.Contains(band.Id))
-            .Select(band => new { band.Id, band.Name, band.Genre, band.City, band.Country, band.Description, band.CreatedAt })
-            .ToDictionaryAsync(band => band.Id, cancellationToken);
+        var bands = (await _bandRepository.GetRecommendationCandidatesByIdsAsync(
+                [.. scores.Keys, .. profile.FollowedBandIds], DateTime.UtcNow + RecommendationCandidateService.EventHorizon, cancellationToken))
+            .ToDictionary(band => band.Id);
 
         var results = new List<BandModel>();
         foreach (var (bandId, score) in scores)
         {
-            if (!bandNames.TryGetValue(bandId, out var band))
+            if (!bands.TryGetValue(bandId, out var band))
             {
                 continue;
             }
 
-            var model = new BandModel
-            {
-                Id = band.Id.ToString(),
-                Name = band.Name,
-                Genres = MusicTextNormalizer.NormalizeGenres(band.Genre.Split(',')),
-                Location = ParsedLocation.FromParts(band.City, band.Country).ToString(),
-                Description = band.Description,
-                IsRegistered = true,
-                RegisteredAt = band.CreatedAt,
-                FanOverlapScore = score
-            };
+            var model = RecommendationCandidateService.FromRegisteredBand(band);
+            model.FanOverlapScore = score;
             model.AddSource(RecommendationSourceNames.FansAlsoFollow);
 
             var topSharedBand = sharedBandVotes[bandId].OrderByDescending(kvp => kvp.Value).First().Key;
-            if (bandNames.TryGetValue(topSharedBand, out var shared))
+            if (bands.TryGetValue(topSharedBand, out var shared))
             {
                 model.AddReason($"Fans of {shared.Name} also follow them");
             }
@@ -130,13 +108,7 @@ internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICo
     {
         var since = DateTime.UtcNow.AddDays(-180);
 
-        var myLikedNames = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => f.UserId == profile.UserId && f.FeedbackType == FeedbackType.Positive && f.FeedbackAt > since)
-            .Select(f => f.BandName)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
+        var myLikedNames = await _feedbackRepository.GetLikedBandNamesAsync(profile.UserId, since, cancellationToken);
         if (myLikedNames.Count == 0)
         {
             return [];
@@ -147,26 +119,14 @@ internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICo
             .ToDictionary(g => g.Key, g => g.First());
         var myLikes = displayNames.Keys.ToList();
 
-        var otherLikes = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => f.UserId != profile.UserId && f.FeedbackType == FeedbackType.Positive && f.FeedbackAt > since)
-            .Where(f => myLikes.Contains(f.BandName.ToLower()))
-            .Select(f => new { f.UserId, Name = f.BandName.ToLower() })
-            .ToListAsync(cancellationToken);
-
+        var otherLikes = await _feedbackRepository.GetLikesOfArtistsByOthersAsync(profile.UserId, myLikes, since, cancellationToken);
         if (otherLikes.Count == 0)
         {
             return [];
         }
 
-        var overlapByUser = otherLikes.GroupBy(l => l.UserId).ToDictionary(g => g.Key, g => g.Select(l => l.Name).Distinct().ToList());
-        var otherUserIds = overlapByUser.Keys.ToList();
-
-        var theirLikes = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => otherUserIds.Contains(f.UserId) && f.FeedbackType == FeedbackType.Positive && f.FeedbackAt > since)
-            .Select(f => new { f.UserId, f.BandName, f.RecommendedGenres })
-            .ToListAsync(cancellationToken);
+        var overlapByUser = otherLikes.GroupBy(l => l.UserId).ToDictionary(g => g.Key, g => g.Select(l => l.LowerCaseName).Distinct().ToList());
+        var theirLikes = await _feedbackRepository.GetLikesByUsersAsync(overlapByUser.Keys, since, cancellationToken);
 
         var likeCountByUser = theirLikes.GroupBy(l => l.UserId).ToDictionary(g => g.Key, g => g.Count());
         var candidates = new Dictionary<string, BandModel>(StringComparer.OrdinalIgnoreCase);
@@ -176,7 +136,7 @@ internal class CollaborativeFilteringService(TuneSpaceDbContext dbContext) : ICo
             var overlap = overlapByUser[like.UserId];
             if (!candidates.TryGetValue(like.BandName, out var model))
             {
-                model = new BandModel { Name = like.BandName, Genres = MusicTextNormalizer.NormalizeGenres(like.RecommendedGenres) };
+                model = new BandModel { Name = like.BandName, Genres = MusicTextNormalizer.NormalizeGenres(like.Genres) };
                 model.AddSource(RecommendationSourceNames.FansAlsoFollow);
                 model.AddReason($"Listeners who liked {displayNames.GetValueOrDefault(overlap[0], overlap[0])} also liked them");
                 candidates[like.BandName] = model;

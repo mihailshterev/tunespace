@@ -1,5 +1,6 @@
 using Pgvector;
 using TuneSpace.Core.Entities;
+using TuneSpace.Core.Models;
 
 namespace TuneSpace.Core.Interfaces.IRepositories;
 
@@ -45,4 +46,9 @@ public interface IRecommendationContextRepository
     /// <param name="limit">Maximum number of similar users to return. Default is 10.</param>
     /// <returns>List of recommendation contexts for users with similar preferences, ordered by similarity score.</returns>
     Task<List<RecommendationContext>> GetSimilarUsersAsync(Vector userEmbedding, int limit = 10);
+
+    /// <summary>
+    /// Genres and locations from the <paramref name="take"/> most recently updated contexts, without their embeddings.
+    /// </summary>
+    Task<List<ListenerProfile>> GetRecentListenerProfilesAsync(int take, CancellationToken cancellationToken = default);
 }

@@ -186,4 +186,23 @@ internal class UserRepository(UserManager<User> userManager) : IUserRepository
     {
         return value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
     }
+
+    async Task<string?> IUserRepository.GetLastFmUsernameAsync(Guid userId)
+    {
+        return await _userManager.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.LastFmUsername)
+            .FirstOrDefaultAsync();
+    }
+
+    async Task<bool> IUserRepository.SetLastFmUsernameAsync(Guid userId, string? username)
+    {
+        // A direct column update: UserManager.UpdateAsync re-validates the whole user (username, email) and can reject
+        // accounts created under older rules.
+        var updated = await _userManager.Users
+            .Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.LastFmUsername, username));
+
+        return updated > 0;
+    }
 }

@@ -1,21 +1,20 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TuneSpace.Core.Common;
 using TuneSpace.Core.Interfaces.IClients;
+using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
-using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
 
 internal class RecommendationCandidateService(
-    TuneSpaceDbContext dbContext,
+    IBandRepository bandRepository,
     ILastFmClient lastFmClient,
     IMusicBrainzClient musicBrainzClient,
     IBandcampClient bandcampClient,
     ILogger<RecommendationCandidateService> logger) : IRecommendationCandidateService
 {
-    private readonly TuneSpaceDbContext _dbContext = dbContext;
+    private readonly IBandRepository _bandRepository = bandRepository;
     private readonly ILastFmClient _lastFmClient = lastFmClient;
     private readonly IMusicBrainzClient _musicBrainzClient = musicBrainzClient;
     private readonly IBandcampClient _bandcampClient = bandcampClient;
@@ -24,57 +23,18 @@ internal class RecommendationCandidateService(
     private const int MaxRegisteredBands = 500;
     private const int SimilarPerSeed = 40;
     private const int KeptSimilarPerSeed = 15;
-    private static readonly TimeSpan EventHorizon = TimeSpan.FromDays(60);
+
+    /// <summary>How far ahead a band's next show is looked up.</summary>
+    internal static readonly TimeSpan EventHorizon = TimeSpan.FromDays(60);
 
     async Task<List<BandModel>> IRecommendationCandidateService.GetRegisteredBandsAsync(TasteProfile profile, CancellationToken cancellationToken)
     {
-        var now = DateTime.UtcNow;
-        var horizon = now + EventHorizon;
-        var followed = profile.FollowedBandIds.ToList();
-
-        var bands = await _dbContext.Bands
-            .AsNoTracking()
-            .Where(band => !followed.Contains(band.Id))
-            .OrderByDescending(band => band.CreatedAt)
-            .Take(MaxRegisteredBands)
-            .Select(band => new
-            {
-                band.Id,
-                band.Name,
-                band.Genre,
-                band.Description,
-                band.City,
-                band.Country,
-                band.CreatedAt,
-                band.SpotifyId,
-                NextEvent = band.Events
-                    .Where(e => !e.IsCancelled && e.EventDate >= now && e.EventDate <= horizon)
-                    .OrderBy(e => e.EventDate)
-                    .Select(e => new { e.EventDate, e.City, e.Country })
-                    .FirstOrDefault()
-            })
-            .ToListAsync(cancellationToken);
+        var bands = await _bandRepository.GetRecommendationCandidatesAsync(
+            profile.FollowedBandIds, DateTime.UtcNow + EventHorizon, MaxRegisteredBands, cancellationToken);
 
         return [.. bands.Select(band =>
         {
-            var model = new BandModel
-            {
-                Id = band.Id.ToString(),
-                Name = band.Name,
-                Genres = MusicTextNormalizer.NormalizeGenres(band.Genre.Split(',')),
-                Location = ParsedLocation.FromParts(band.City, band.Country).ToString(),
-                Description = band.Description,
-                IsRegistered = true,
-                RegisteredAt = band.CreatedAt,
-                NextEventDate = band.NextEvent?.EventDate,
-                NextEventLocation = band.NextEvent is null ? null : ParsedLocation.FromParts(band.NextEvent.City, band.NextEvent.Country).ToString()
-            };
-
-            if (!string.IsNullOrEmpty(band.SpotifyId))
-            {
-                model.ExternalUrls["spotify"] = $"https://open.spotify.com/artist/{band.SpotifyId}";
-            }
-
+            var model = FromRegisteredBand(band);
             model.AddSource(RecommendationSourceNames.TuneSpace);
             return model;
         })];
@@ -244,11 +204,34 @@ internal class RecommendationCandidateService(
             return [];
         }
 
-        return await _dbContext.Bands
-            .AsNoTracking()
-            .Where(band => ids.Contains(band.Id) && band.CoverImage != null)
-            .Select(band => new { band.Id, band.CoverImage })
-            .ToDictionaryAsync(band => band.Id.ToString(), band => band.CoverImage!, cancellationToken);
+        var covers = await _bandRepository.GetCoverImagesAsync(ids, cancellationToken);
+        return covers.ToDictionary(cover => cover.Key.ToString(), cover => cover.Value);
+    }
+
+    /// <summary>
+    /// The candidate for a registered band. Callers add the source that found it.
+    /// </summary>
+    internal static BandModel FromRegisteredBand(RegisteredBandInfo band)
+    {
+        var model = new BandModel
+        {
+            Id = band.Id.ToString(),
+            Name = band.Name,
+            Genres = MusicTextNormalizer.NormalizeGenres(band.Genre.Split(',')),
+            Location = ParsedLocation.FromParts(band.City, band.Country).ToString(),
+            Description = band.Description,
+            IsRegistered = true,
+            RegisteredAt = band.CreatedAt,
+            NextEventDate = band.NextEvent?.Date,
+            NextEventLocation = band.NextEvent is null ? null : ParsedLocation.FromParts(band.NextEvent.City, band.NextEvent.Country).ToString()
+        };
+
+        if (!string.IsNullOrEmpty(band.SpotifyId))
+        {
+            model.ExternalUrls["spotify"] = $"https://open.spotify.com/artist/{band.SpotifyId}";
+        }
+
+        return model;
     }
 
     private static BandModel FromBandcamp(BandcampArtistModel artist, bool isNewRelease)

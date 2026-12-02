@@ -1,22 +1,29 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TuneSpace.Core.Common;
 using TuneSpace.Core.Entities;
 using TuneSpace.Core.Exceptions;
 using TuneSpace.Core.Interfaces.IClients;
+using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
 using TuneSpace.Core.Models;
-using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.Services.MusicDiscovery;
 
 internal class TasteProfileService(
-    TuneSpaceDbContext dbContext,
+    IUserRepository userRepository,
+    IBandFollowRepository bandFollowRepository,
+    IRecommendationFeedbackRepository feedbackRepository,
+    IGenreEvolutionRepository genreEvolutionRepository,
+    IDynamicScoringWeightsRepository weightsRepository,
     ISpotifyService spotifyService,
     ILastFmClient lastFmClient,
     ILogger<TasteProfileService> logger) : ITasteProfileService
 {
-    private readonly TuneSpaceDbContext _dbContext = dbContext;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly IBandFollowRepository _bandFollowRepository = bandFollowRepository;
+    private readonly IRecommendationFeedbackRepository _feedbackRepository = feedbackRepository;
+    private readonly IGenreEvolutionRepository _genreEvolutionRepository = genreEvolutionRepository;
+    private readonly IDynamicScoringWeightsRepository _weightsRepository = weightsRepository;
     private readonly ISpotifyService _spotifyService = spotifyService;
     private readonly ILastFmClient _lastFmClient = lastFmClient;
     private readonly ILogger<TasteProfileService> _logger = logger;
@@ -39,10 +46,9 @@ internal class TasteProfileService(
             await AddSpotifyAsync(profile, spotifyAccessToken);
         }
 
-        var user = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        if (_lastFmClient.IsEnabled && !string.IsNullOrWhiteSpace(user?.LastFmUsername))
+        if (_lastFmClient.IsEnabled && await _userRepository.GetLastFmUsernameAsync(userId) is { Length: > 0 } lastFmUsername)
         {
-            await AddLastFmAsync(profile, user.LastFmUsername);
+            await AddLastFmAsync(profile, lastFmUsername);
         }
 
         await AddFollowedBandsAsync(profile, userId, cancellationToken);
@@ -50,7 +56,7 @@ internal class TasteProfileService(
         await AddGenresForUntaggedSeedsAsync(profile);
         await ApplyLearnedGenrePreferencesAsync(profile, userId, cancellationToken);
 
-        var weights = await _dbContext.DynamicScoringWeights.AsNoTracking().FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
+        var weights = await _weightsRepository.GetByUserIdAsync(userId);
         profile.Adventurousness = Math.Clamp(request.Adventurousness ?? weights?.Adventurousness ?? 0.5, 0, 1);
 
         profile.Normalize();
@@ -72,27 +78,22 @@ internal class TasteProfileService(
             return null;
         }
 
-        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw new InvalidOperationException("User not found.");
+        if (!await _userRepository.SetLastFmUsernameAsync(userId, canonical))
+        {
+            throw new InvalidOperationException("User not found.");
+        }
 
-        user.LastFmUsername = canonical;
-        await _dbContext.SaveChangesAsync();
         return canonical;
     }
 
     async Task ITasteProfileService.UnlinkLastFmAsync(Guid userId)
     {
-        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        if (user is not null)
-        {
-            user.LastFmUsername = null;
-            await _dbContext.SaveChangesAsync();
-        }
+        await _userRepository.SetLastFmUsernameAsync(userId, null);
     }
 
     async Task<string?> ITasteProfileService.GetLastFmUsernameAsync(Guid userId)
     {
-        return await _dbContext.Users.Where(u => u.Id == userId).Select(u => u.LastFmUsername).FirstOrDefaultAsync();
+        return await _userRepository.GetLastFmUsernameAsync(userId);
     }
 
     private static void AddExplicitPreferences(TasteProfile profile, RecommendationRequest request)
@@ -166,11 +167,7 @@ internal class TasteProfileService(
 
     private async Task AddFollowedBandsAsync(TasteProfile profile, Guid userId, CancellationToken cancellationToken)
     {
-        var followedBands = await _dbContext.BandFollows
-            .AsNoTracking()
-            .Where(follow => follow.UserId == userId)
-            .Select(follow => new { follow.BandId, follow.Band.Name, follow.Band.Genre })
-            .ToListAsync(cancellationToken);
+        var followedBands = await _bandFollowRepository.GetFollowedBandInfoAsync(userId, cancellationToken);
 
         foreach (var band in followedBands)
         {
@@ -185,12 +182,7 @@ internal class TasteProfileService(
 
     private async Task AddFeedbackHistoryAsync(TasteProfile profile, Guid userId, CancellationToken cancellationToken)
     {
-        var since = DateTime.UtcNow.AddDays(-180);
-        var feedback = await _dbContext.RecommendationFeedbacks
-            .AsNoTracking()
-            .Where(f => f.UserId == userId && f.FeedbackAt != null && f.FeedbackAt > since)
-            .Select(f => new { f.BandName, f.FeedbackType, f.CalculatedSuccess, f.RecommendedGenres })
-            .ToListAsync(cancellationToken);
+        var feedback = await _feedbackRepository.GetFeedbackGivenSinceAsync(userId, DateTime.UtcNow.AddDays(-180), cancellationToken);
 
         foreach (var item in feedback)
         {
@@ -241,11 +233,7 @@ internal class TasteProfileService(
     /// </summary>
     private async Task ApplyLearnedGenrePreferencesAsync(TasteProfile profile, Guid userId, CancellationToken cancellationToken)
     {
-        var evolutions = await _dbContext.GenreEvolutions
-            .AsNoTracking()
-            .Where(evolution => evolution.UserId == userId)
-            .Select(evolution => new { evolution.Genre, evolution.CurrentPreference })
-            .ToListAsync(cancellationToken);
+        var evolutions = await _genreEvolutionRepository.GetByUserIdAsync(userId, cancellationToken);
 
         foreach (var evolution in evolutions)
         {

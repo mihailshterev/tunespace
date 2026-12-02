@@ -1,9 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using TuneSpace.Core.Interfaces.IRepositories;
 using TuneSpace.Core.Interfaces.IServices;
-using TuneSpace.Infrastructure.Data;
 
 namespace TuneSpace.Application.BackgroundServices;
 
@@ -67,14 +66,10 @@ public class EmbeddingIndexBackgroundService(
     private async Task IndexRegisteredBandsAsync(bool includeIndexed, CancellationToken stoppingToken)
     {
         using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<TuneSpaceDbContext>();
+        var bandRepository = scope.ServiceProvider.GetRequiredService<IBandRepository>();
         var vectorSearchService = scope.ServiceProvider.GetRequiredService<IVectorSearchService>();
 
-        var indexedBandIds = dbContext.ArtistEmbeddings.Where(a => a.BandId != null).Select(a => a.BandId!.Value);
-        var bands = await dbContext.Bands
-            .AsNoTracking()
-            .Where(band => includeIndexed || !indexedBandIds.Contains(band.Id))
-            .ToListAsync(stoppingToken);
+        var bands = await bandRepository.GetBandsForIndexingAsync(includeIndexed, stoppingToken);
 
         foreach (var band in bands)
         {

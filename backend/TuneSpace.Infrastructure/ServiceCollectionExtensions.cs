@@ -198,6 +198,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IArtistEmbeddingRepository, ArtistEmbeddingRepository>();
         services.AddScoped<IRecommendationContextRepository, RecommendationContextRepository>();
         services.AddScoped<IRecommendationFeedbackRepository, RecommendationFeedbackRepository>();
+        services.AddScoped<IDynamicScoringWeightsRepository, DynamicScoringWeightsRepository>();
+        services.AddScoped<IGenreEvolutionRepository, GenreEvolutionRepository>();
 
         return services;
     }
