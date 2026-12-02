@@ -24,4 +24,7 @@
     <ItemGroup>
       <EmbeddedResource Include="Templates\Email\*.html" />
     </ItemGroup>
+    <ItemGroup>
+      <InternalsVisibleTo Include="TuneSpace.Tests" />
+    </ItemGroup>
 </Project>
