@@ -8,7 +8,7 @@ namespace TuneSpace.Core.Interfaces.IServices;
 public interface ITasteProfileService
 {
     /// <summary>
-    /// False while Last.fm is switched off (its API is Pro-only since 1 December 2026).
+    /// False while Last.fm is switched off.
     /// </summary>
     bool IsLastFmAvailable { get; }
 

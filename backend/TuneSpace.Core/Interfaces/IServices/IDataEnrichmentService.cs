@@ -8,8 +8,7 @@ namespace TuneSpace.Core.Interfaces.IServices;
 public interface IDataEnrichmentService
 {
     /// <summary>
-    /// False while Last.fm is switched off (its API is Pro-only since 1 December 2026); enrichment and verification
-    /// then do nothing.
+    /// False while Last.fm is switched off; enrichment and verification then do nothing.
     /// </summary>
     bool IsAvailable { get; }
 

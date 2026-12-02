@@ -10,7 +10,7 @@ namespace TuneSpace.Application.BackgroundServices;
 /// <summary>
 /// Keeps the vector index complete: adds registered bands that aren't indexed, refreshes all of them daily (profiles
 /// change), and embeds artists stored without an embedding (new rows, or all rows after the model changed).
-/// If Ollama or the embedding model is unavailable it simply tries again on the next run.
+/// If Ollama or the embedding model is unavailable it tries again on the next run.
 /// </summary>
 public class EmbeddingIndexBackgroundService(
     IServiceProvider serviceProvider,

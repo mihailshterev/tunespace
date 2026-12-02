@@ -17,8 +17,7 @@ internal class DataEnrichmentService(ILastFmClient lastFmClient, ILogger<DataEnr
 
     async Task IDataEnrichmentService.EnrichAsync(IReadOnlyList<BandModel> bands, CancellationToken cancellationToken)
     {
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
-        // Without it candidates keep no listener counts, so the underground listener limit has nothing to filter.
+        // Without Last.fm candidates keep no listener counts, so the underground listener limit has nothing to filter.
         if (!_lastFmClient.IsEnabled)
         {
             return;
@@ -48,7 +47,6 @@ internal class DataEnrichmentService(ILastFmClient lastFmClient, ILogger<DataEnr
 
     async Task<BandModel?> IDataEnrichmentService.VerifyArtistAsync(string artistName)
     {
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
         if (!_lastFmClient.IsEnabled)
         {
             return null;

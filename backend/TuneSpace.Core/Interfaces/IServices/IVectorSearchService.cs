@@ -9,8 +9,8 @@ namespace TuneSpace.Core.Interfaces.IServices;
 public interface IVectorSearchService
 {
     /// <summary>
-    /// Finds indexed artists whose embedding is closest to the user's taste, and stores the taste embedding so
-    /// users with similar tastes can be found later.
+    /// Finds indexed artists whose embedding is closest to the user's taste, and saves the user's
+    /// recommendation context (taste embedding, top genres and artists, location).
     /// </summary>
     Task<List<BandModel>> FindSimilarToProfileAsync(TasteProfile profile, int limit, CancellationToken cancellationToken = default);
 

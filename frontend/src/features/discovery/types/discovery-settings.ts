@@ -3,7 +3,7 @@ export default interface DiscoverySettings {
   adventurousness: number;
   adventurousnessSetByUser: boolean;
   lastFmUsername?: string | null;
-  /** False while Last.fm is switched off on the server (its API is Pro-only since 1 December 2026). */
+  /** False while Last.fm is switched off on the server. */
   lastFmAvailable: boolean;
 }
 

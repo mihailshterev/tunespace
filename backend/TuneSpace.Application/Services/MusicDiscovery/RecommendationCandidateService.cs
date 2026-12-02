@@ -82,7 +82,6 @@ internal class RecommendationCandidateService(
 
     async Task<List<BandModel>> IRecommendationCandidateService.GetSimilarArtistsAsync(TasteProfile profile, CancellationToken cancellationToken)
     {
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
         if (!_lastFmClient.IsEnabled)
         {
             return [];
@@ -192,8 +191,7 @@ internal class RecommendationCandidateService(
         // Tag charts are sorted by popularity; later pages hold lesser-known artists. Adventurous users go deeper.
         var page = 2 + (int)Math.Round(profile.Adventurousness * 3);
 
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
-        // Bandcamp's new releases below still feed this source.
+        // Without Last.fm only Bandcamp's new releases below feed this source.
         var tagGenres = _lastFmClient.IsEnabled ? genres : [];
 
         var tagTasks = tagGenres.Select(async genre =>

@@ -39,9 +39,6 @@ public sealed record RecommendationResult(
     public IReadOnlyDictionary<string, byte[]> CoverImages { get; init; } = new Dictionary<string, byte[]>();
 }
 
-/// <summary>
-/// One user interaction with a recommendation.
-/// </summary>
 public sealed record RecommendationInteraction(string ArtistName, string InteractionType, double Rating, IReadOnlyList<string> Genres);
 
 /// <summary>

@@ -39,7 +39,6 @@ internal class TasteProfileService(
             await AddSpotifyAsync(profile, spotifyAccessToken);
         }
 
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
         var user = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (_lastFmClient.IsEnabled && !string.IsNullOrWhiteSpace(user?.LastFmUsername))
         {
@@ -62,7 +61,6 @@ internal class TasteProfileService(
 
     async Task<string?> ITasteProfileService.LinkLastFmAsync(Guid userId, string username)
     {
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
         if (!_lastFmClient.IsEnabled)
         {
             throw new LastFmUnavailableException("Last.fm is switched off.");
@@ -216,7 +214,6 @@ internal class TasteProfileService(
     /// </summary>
     private async Task AddGenresForUntaggedSeedsAsync(TasteProfile profile)
     {
-        // Last.fm is off by default (API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
         if (!_lastFmClient.IsEnabled || profile.GenreWeights.Count >= 10)
         {
             return;

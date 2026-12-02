@@ -119,7 +119,6 @@ internal class MusicDiscoveryService(
             band.AddSource(band.IsRegistered ? RecommendationSourceNames.TuneSpace : RecommendationSourceNames.Vector);
         }
 
-        // External APIs run in parallel.
         var similarTask = SafeAsync(() => _candidateService.GetSimilarArtistsAsync(profile, cancellationToken), "similar artists");
         var localTask = SafeAsync(() => _candidateService.GetLocalSceneAsync(profile, cancellationToken), "local scene");
         var undergroundTask = SafeAsync(() => _candidateService.GetUndergroundAsync(profile, cancellationToken), "underground");
@@ -202,8 +201,7 @@ internal class MusicDiscoveryService(
     private async Task<bool> ApplyAIAsync(TasteProfile profile, List<BandModel> candidates, int listenerLimit, CancellationToken cancellationToken)
     {
         var top = candidates.OrderByDescending(c => c.RelevanceScore).Take(MusicDiscoveryConstants.AIRerankCandidates).ToList();
-        // Suggestions are only trusted after a Last.fm check, so none are asked for while Last.fm is off
-        // (its API is Pro-only since 1 Dec 2026, see LastFmOptions.Enabled).
+        // Suggestions are only trusted after a Last.fm check, so none are asked for while Last.fm is off.
         var maxSuggestions = _dataEnrichmentService.IsAvailable ? MusicDiscoveryConstants.AIMaxSuggestions : 0;
         var result = await _aiRecommendationService.RerankAndExplainAsync(profile, top, maxSuggestions, cancellationToken);
 

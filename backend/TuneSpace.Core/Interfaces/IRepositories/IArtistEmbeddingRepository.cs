@@ -26,9 +26,6 @@ public interface IArtistEmbeddingRepository
 
     Task CreateAsync(ArtistEmbedding artistEmbedding);
 
-    /// <summary>
-    /// Saves changes made to tracked entities.
-    /// </summary>
     Task SaveChangesAsync();
 
     Task<int> GetCountAsync();

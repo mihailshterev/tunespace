@@ -37,5 +37,5 @@ public record RecommendationsResponse(
     DateTime ProcessedAt,
     List<RecommendationItemResponse> Recommendations);
 
-/// <param name="LastFmAvailable">False while Last.fm is switched off (its API is Pro-only since 1 December 2026).</param>
+/// <param name="LastFmAvailable">False while Last.fm is switched off.</param>
 public record DiscoverySettingsResponse(double Adventurousness, bool AdventurousnessSetByUser, string? LastFmUsername, bool LastFmAvailable);

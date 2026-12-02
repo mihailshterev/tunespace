@@ -11,12 +11,11 @@ interface LastFmLinkProps {
 }
 
 /**
- * Links a public Last.fm profile. Unlike Spotify this needs no login and has no user limit, so it's the main way
- * to give the recommender your listening history.
+ * Links a public Last.fm profile as a source of listening history. Unlike Spotify it needs no login and has no user
+ * limit.
  */
 const LastFmLink = ({ compact = false }: LastFmLinkProps) => {
-  const { settings, linkLastFm, isLinking, unlinkLastFm, isUnlinking } =
-    useDiscoverySettings();
+  const { settings, linkLastFm, isLinking, unlinkLastFm, isUnlinking } = useDiscoverySettings();
   const [username, setUsername] = useState("");
 
   const handleSubmit = async (event: FormEvent) => {
@@ -29,9 +28,7 @@ const LastFmLink = ({ compact = false }: LastFmLinkProps) => {
       setUsername("");
     } catch (error) {
       const serverMessage =
-        error instanceof HttpError && typeof error.response?.data === "string"
-          ? error.response.data
-          : null;
+        error instanceof HttpError && typeof error.response?.data === "string" ? error.response.data : null;
       toast.error(
         error instanceof HttpError && error.response?.status === 404
           ? "No Last.fm user with that name"
@@ -40,7 +37,7 @@ const LastFmLink = ({ compact = false }: LastFmLinkProps) => {
     }
   };
 
-  // Hidden while Last.fm is switched off on the server: its API is Pro-only since 1 December 2026.
+  // Hidden while Last.fm is switched off on the server.
   if (!settings?.lastFmAvailable) {
     return null;
   }
@@ -75,8 +72,8 @@ const LastFmLink = ({ compact = false }: LastFmLinkProps) => {
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       {!compact && (
         <p className="text-sm text-muted-foreground">
-          Link your public Last.fm profile so recommendations learn from what
-          you actually listen to. No password needed.
+          Link your public Last.fm profile so recommendations learn from what you actually listen to. No password
+          needed.
         </p>
       )}
       <div className="flex gap-2">

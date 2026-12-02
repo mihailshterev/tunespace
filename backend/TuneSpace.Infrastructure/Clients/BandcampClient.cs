@@ -41,7 +41,7 @@ internal class BandcampClient(
             return [];
         }
 
-        // Items carry no tags any more, so the genre that was searched for is the best one available.
+        // Items carry no tags, so the genre that was searched for is the best one available.
         var genres = MusicTextNormalizer.NormalizeGenres(genre is null ? [] : [genre]);
 
         var artists = response.Results

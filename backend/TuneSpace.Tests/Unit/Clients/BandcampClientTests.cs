@@ -11,7 +11,7 @@ public sealed class BandcampClientTests : IDisposable
 {
     private readonly List<IDisposable> _disposables = [];
 
-    /// <summary>Trimmed from a real discover_web response (December 2026): camelCase, no item tags.</summary>
+    /// <summary>Trimmed from a real discover_web response (December 2026).</summary>
     private const string DiscoverResponse = """
         {
           "results": [

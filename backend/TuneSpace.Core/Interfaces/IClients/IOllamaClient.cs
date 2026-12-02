@@ -7,7 +7,6 @@ namespace TuneSpace.Core.Interfaces.IClients;
 /// </summary>
 public interface IOllamaClient
 {
-    /// <summary>The configured embedding model.</summary>
     string EmbeddingModel { get; }
 
     /// <summary>

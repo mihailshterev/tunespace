@@ -5,7 +5,7 @@ using TuneSpace.Core.Entities;
 namespace TuneSpace.Infrastructure.Identity;
 
 /// <summary>
-/// Allows users without an email address (Spotify no longer shares it with Development Mode apps)
+/// Allows users without an email address (Spotify doesn't share it with Development Mode apps)
 /// while still requiring any email that is set to be valid and unique.
 /// Replaces Identity's built-in <c>RequireUniqueEmail</c>, which rejects empty emails.
 /// </summary>

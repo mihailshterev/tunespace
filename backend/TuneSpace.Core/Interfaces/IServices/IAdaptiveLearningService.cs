@@ -13,7 +13,7 @@ public interface IAdaptiveLearningService
     Task<DynamicScoringWeights> GetUserScoringWeightsAsync(Guid userId);
 
     /// <summary>
-    /// Stores the user's own adventurousness choice; learning no longer changes it afterwards.
+    /// Stores the user's own adventurousness choice; from then on learning leaves it alone.
     /// </summary>
     Task SetAdventurousnessAsync(Guid userId, double adventurousness);
 

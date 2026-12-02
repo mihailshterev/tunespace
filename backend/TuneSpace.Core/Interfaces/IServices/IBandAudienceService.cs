@@ -4,7 +4,7 @@ namespace TuneSpace.Core.Interfaces.IServices;
 
 /// <summary>
 /// Shows a band who its music reaches and could reach, using the recommender's data in reverse.
-/// Only aggregated counts are returned; no individual listener can be identified.
+/// Only aggregated counts are returned, and groups too small to hide an individual are left out.
 /// </summary>
 public interface IBandAudienceService
 {

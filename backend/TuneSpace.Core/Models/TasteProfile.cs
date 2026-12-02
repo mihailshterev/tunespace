@@ -9,7 +9,7 @@ public sealed record SeedArtist(string Name, double Weight, string Source);
 
 /// <summary>
 /// Everything the recommender knows about a user's taste, merged from Spotify, Last.fm, activity on TuneSpace
-/// (followed bands, feedback) and explicit preferences. Built per request; nothing here depends on Spotify.
+/// (followed bands, feedback) and explicit preferences. Built per request.
 /// </summary>
 public sealed class TasteProfile
 {
