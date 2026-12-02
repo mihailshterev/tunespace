@@ -65,6 +65,33 @@ public class RecommendationScoringServiceTests
     }
 
     [Fact]
+    public void Score_ShouldNotBoostRegisteredBandsThatDoNotFit()
+    {
+        var unrelated = new BandModel { Name = "Unrelated", Genres = ["polka"], Location = "Oslo, Norway", IsRegistered = true };
+        var weakFit = new BandModel { Name = "Weak fit", Genres = ["shoegaze"], Location = "Oslo, Norway", IsRegistered = true };
+        var strongMatch = new BandModel { Name = "Strong match", Genres = ["post-rock", "shoegaze"], SimilarityMatch = 0.9, Listeners = 8_000 };
+
+        _scoring.Score([unrelated, weakFit, strongMatch], Profile(), null, new Dictionary<string, DateTime>());
+
+        Assert.Equal(0.0, unrelated.ScoringFactors[RecommendationFactors.RegisteredBand]);
+        Assert.Equal(0.6, weakFit.ScoringFactors[RecommendationFactors.RegisteredBand], 3);
+        Assert.True(strongMatch.RelevanceScore > weakFit.RelevanceScore);
+        Assert.True(weakFit.RelevanceScore > unrelated.RelevanceScore);
+    }
+
+    [Fact]
+    public void Score_ShouldKeepARecentlyShownStrongMatchAboveWeakOnes()
+    {
+        var strong = new BandModel { Name = "Strong", Genres = ["post-rock"], Location = "Sofia, Bulgaria", IsRegistered = true };
+        var weak = new BandModel { Name = "Weak", Genres = ["shoegaze"], Location = "Plovdiv, Bulgaria", IsRegistered = true };
+        var recent = new Dictionary<string, DateTime> { ["strong"] = DateTime.UtcNow };
+
+        _scoring.Score([strong, weak], Profile(adventurousness: 0), null, recent);
+
+        Assert.True(strong.RelevanceScore > weak.RelevanceScore);
+    }
+
+    [Fact]
     public void BuildWeights_ShouldFavourObscurityForAdventurousUsers()
     {
         var cautious = RecommendationScoringService.BuildWeights(null, 0.0, includeAI: false);

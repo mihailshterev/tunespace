@@ -185,7 +185,7 @@ internal class AdaptiveLearningService(
 
         success += feedback.FeedbackType switch
         {
-            FeedbackType.Positive => 0.6,
+            FeedbackType.Positive => 1.0,
             FeedbackType.Negative => -1.0,
             _ => 0.0
         };

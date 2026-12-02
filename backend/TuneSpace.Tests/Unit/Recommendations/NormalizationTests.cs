@@ -46,6 +46,9 @@ public class NormalizationTests
     public void CountryCatalog_ShouldGiveBandcampGeoNameIdsForKnownCountries()
     {
         Assert.Equal(732800, CountryCatalog.GetGeoNameId("BG"));
+        Assert.Equal(2017370, CountryCatalog.GetGeoNameId("RU"));
+        Assert.Equal(1835841, CountryCatalog.GetGeoNameId("KR"));
+        Assert.Equal(298795, CountryCatalog.GetGeoNameId("TR"));
         Assert.Equal(0, CountryCatalog.GetGeoNameId(null));
         Assert.Equal(0, CountryCatalog.GetGeoNameId("ZZ"));
     }

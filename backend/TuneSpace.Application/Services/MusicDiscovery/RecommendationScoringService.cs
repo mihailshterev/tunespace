@@ -31,7 +31,9 @@ internal class RecommendationScoringService : IRecommendationScoringService
             if (recentlyRecommended.TryGetValue(candidate.NormalizedName, out var lastShown))
             {
                 var elapsed = Math.Clamp((now - lastShown) / CooldownPeriod, 0, 1);
-                score *= 0.5 + (0.5 * elapsed);
+                // A gentle damping: scores sit in a narrow range, so a stronger one would push the best matches
+                // below weak ones for days after they were shown.
+                score *= 0.8 + (0.2 * elapsed);
             }
 
             // A little noise so equally good candidates rotate between visits.
@@ -127,7 +129,7 @@ internal class RecommendationScoringService : IRecommendationScoringService
             [RecommendationFactors.SimilarArtist] = Math.Clamp(candidate.SimilarityMatch, 0, 1),
             [RecommendationFactors.LocationMatch] = LocationScore(ParsedLocation.Parse(candidate.Location), profile.Location),
             [RecommendationFactors.Obscurity] = Obscurity(candidate),
-            [RecommendationFactors.RegisteredBand] = candidate.IsRegistered ? 1 : 0,
+            [RecommendationFactors.RegisteredBand] = candidate.IsRegistered ? TasteFit(candidate, profile) : 0,
             [RecommendationFactors.NewOnPlatform] = NewOnPlatform(candidate.RegisteredAt, now),
             [RecommendationFactors.UpcomingNearby] = UpcomingNearby(candidate, profile.Location, now),
             [RecommendationFactors.FanOverlap] = Math.Clamp(candidate.FanOverlapScore, 0, 1),
@@ -178,6 +180,16 @@ internal class RecommendationScoringService : IRecommendationScoringService
             .ToList();
 
         return best.Count == 0 ? 0 : Math.Clamp(best.Average(), 0, 1);
+    }
+
+    /// <summary>
+    /// How well a band matches the listener's taste, from the strongest of genre, fan overlap and sound. The TuneSpace
+    /// boost is scaled by this, so registered bands are favoured when they fit rather than for merely being registered.
+    /// </summary>
+    internal static double TasteFit(BandModel candidate, TasteProfile profile)
+    {
+        var vector = candidate.VectorSimilarity is { } similarity ? Math.Clamp((similarity - 0.3) / 0.5, 0, 1) : 0;
+        return Math.Max(GenreMatch(candidate.Genres, profile.GenreWeights), Math.Max(Math.Clamp(candidate.FanOverlapScore, 0, 1), vector));
     }
 
     internal static double LocationScore(ParsedLocation candidate, ParsedLocation user)

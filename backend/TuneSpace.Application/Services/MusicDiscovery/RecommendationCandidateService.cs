@@ -108,8 +108,8 @@ internal class RecommendationCandidateService(
         var countryCode = profile.Location.CountryCode;
         var musicBrainzTask = _musicBrainzClient.GetActiveArtistsByLocationAsync(profile.Location, genres, 25);
 
-        // Without a known country Bandcamp would return worldwide results, which aren't local.
-        List<Task<List<BandcampArtistModel>>> bandcampTasks = countryCode is null
+        // Bandcamp searches worldwide when it gets no region ID, and worldwide results aren't local.
+        List<Task<List<BandcampArtistModel>>> bandcampTasks = CountryCatalog.GetGeoNameId(countryCode) == 0
             ? []
             : genres.Take(3)
                 .Select(genre => _bandcampClient.DiscoverArtistsAsync(genre, countryCode, "new", 10))

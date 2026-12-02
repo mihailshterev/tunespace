@@ -147,6 +147,21 @@ public class RecommendationPipelineTests
     }
 
     [Fact]
+    public void UpdateWeights_ShouldTreatALikeAndADislikeAsEqualAndOpposite()
+    {
+        var factors = new Dictionary<string, double> { [RecommendationFactors.GenreMatch] = 0.8 };
+        var likeError = AdaptiveLearningService.CalculateSuccess(new RecommendationFeedback { FeedbackType = FeedbackType.Positive }) - 0.5;
+        var dislikeError = AdaptiveLearningService.CalculateSuccess(new RecommendationFeedback { FeedbackType = FeedbackType.Negative }) - 0.5;
+        var weights = new DynamicScoringWeights();
+
+        AdaptiveLearningService.UpdateWeights(weights, factors, likeError, isFirstFeedback: true, success: 1.0);
+        AdaptiveLearningService.UpdateWeights(weights, factors, dislikeError, isFirstFeedback: true, success: 0.0);
+
+        Assert.Equal(-dislikeError, likeError, 6);
+        Assert.Equal(RecommendationFactors.DefaultWeights[RecommendationFactors.GenreMatch], weights.FactorWeights[RecommendationFactors.GenreMatch], 6);
+    }
+
+    [Fact]
     public void UpdateWeights_ShouldNotChangeAdventurousnessTheUserChose()
     {
         var weights = new DynamicScoringWeights { Adventurousness = 0.2, AdventurousnessSetByUser = true };
